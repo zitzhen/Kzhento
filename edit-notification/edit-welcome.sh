@@ -19,8 +19,14 @@
 # Usage:
 #   sudo ./edit-welcome.sh <target root>
 #
-# The stock page is kept as 01-Kubuntu.qml.zhento-orig, so the change can be
-# undone and a plasma-welcome upgrade can be diffed against what it replaced.
+# Everything this step adds goes into extra-pages/kzhento/, never next to the
+# page: plasma-welcome enumerates *every* regular file in extra-pages and loads
+# each one as a page (App::distroPages() lists QDir::Files with no name filter,
+# and Qt picks the parser by content, not by extension). A backup written as a
+# sibling therefore comes back as a second page - the stock Kubuntu tour - one
+# click after ours, and a PNG written as a sibling comes back as an error page.
+# The stock page is kept as kzhento/01-Kubuntu.qml.zhento-orig, so the change
+# can be undone and a plasma-welcome upgrade can be diffed against it.
 
 set -e
 
@@ -32,7 +38,7 @@ log() { printf '==> %s\n' "$*"; }
 
 case "${1:-}" in
 -h | --help)
-    sed -n '6,28p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '6,29p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
 esac
@@ -52,6 +58,13 @@ PAGE="$SCRIPT_DIR/plasma-welcome/01-Kzhento.qml"
 
 PAGES="$root/usr/share/plasma/plasma-welcome/extra-pages"
 STOCK="$PAGES/01-Kubuntu.qml"
+
+# Everything this step writes that is not a page lives in this subdirectory.
+# plasma-welcome lists QDir::Files entries (directories excluded) and loads each
+# as a page, so a file here is seen and a file one level down is not.
+EXTRA="$PAGES/kzhento"
+BACKUP="$EXTRA/01-Kubuntu.qml.zhento-orig"
+LOGO="$EXTRA/kzhento-logo.png"
 
 if [ ! -d "$PAGES" ]; then
     # plasma-welcome is not installed on every Kubuntu flavour; without it there
@@ -87,24 +100,55 @@ trap 'rm -rf "$WORK"' EXIT
 log "Rendering the K-Zhento wordmark for the page"
 "$PY_BIN" "$RENDER" "$LOGO_DIR" "$WORK" >/dev/null || die "Failed to render artwork"
 
+mkdir -p "$EXTRA"
+
+# Older builds of this step wrote the backup and the wordmark next to the page,
+# where plasma-welcome picked both of them up. Move those out of the way before
+# installing, so re-running this on such an image (and not only a fresh build)
+# repairs it.
+for legacy in "$PAGES/01-Kubuntu.qml.zhento-orig" "$PAGES/kzhento-logo.png"; do
+    [ -e "$legacy" ] || continue
+    case "$legacy" in
+    *.zhento-orig)
+        if [ ! -e "$BACKUP" ]; then
+            mv "$legacy" "$BACKUP"
+            log "  moved a stray $legacy out of the page directory"
+        else
+            rm -f "$legacy"
+            log "  removed a stale $legacy (the backup is already in kzhento/)"
+        fi
+        ;;
+    *)
+        rm -f "$legacy"
+        log "  removed a stray $legacy from the page directory"
+        ;;
+    esac
+done
+
 # Keep the stock page once, before the first overwrite. A second run must not
 # replace the backup with our own page.
-if [ -f "$STOCK" ] && [ ! -e "$STOCK.zhento-orig" ]; then
-    cp -a "$STOCK" "$STOCK.zhento-orig"
-    log "  kept the stock page as $STOCK.zhento-orig"
+if [ -f "$STOCK" ] && [ ! -e "$BACKUP" ]; then
+    cp -a "$STOCK" "$BACKUP"
+    log "  kept the stock page as $BACKUP"
 fi
 
 log "Installing the K-Zhento Welcome Center page"
-install -m 0644 "$WORK/logo.png" "$PAGES/kzhento-logo.png"
+install -m 0644 "$WORK/logo.png" "$LOGO"
 install -m 0644 "$PAGE" "$STOCK"
 
-# The page is replaced in place, at the name plasma-welcome already looks for, so
-# the backup has to sit elsewhere: a second 01-*.qml in this directory would be
-# enumerated as one more page. .zhento-orig is not a .qml extension, and
-# plasma-welcome only picks up *.qml, so it is never shown - but it is also gone
-# from the list of pages if the file is edited into place rather than swapped.
-# Say so instead of letting the next reader wonder why the backup "works".
+# The page is replaced at the stock name because that is the page
+# plasma-welcome has always shown first; nothing else is written beside it.
 [ -f "$STOCK" ] || die "The page was not installed: $STOCK"
 grep -q 'K-Zhento' "$STOCK" || die "The installed page does not mention K-Zhento"
+
+# A file beside the page is a page. The backup and the wordmark above are the
+# only files this step creates, and both live in kzhento/, so finding one of
+# them here again means this script wrote to the wrong place: fail rather than
+# ship a tour with an extra entry in it. Entries that are not ours are left
+# alone - another flavour may legitimately ship pages of its own.
+stray=$(find "$PAGES" -mindepth 1 -maxdepth 1 ! -type d \
+    \( -name 'kzhento*' -o -name '*.zhento-orig' \) | head -n 1)
+[ -z "$stray" ] ||
+    die "$stray is in the page directory, where plasma-welcome would load it as a page; it belongs in $EXTRA"
 
 log "Done: the Welcome Center first page is K-Zhento's"

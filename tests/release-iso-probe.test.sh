@@ -73,9 +73,16 @@ make_image() {
         for lang in en zh_CN; do
             printf 'K-Zhento' >"$root/usr/share/locale/$lang/LC_MESSAGES/kubuntu-notification-helper.mo"
         done
-        mkdir -p "$root/usr/share/plasma/plasma-welcome/extra-pages"
+        # The page is the only loadable entry in extra-pages; the stock backup
+        # and the wordmark sit in kzhento/, a subdirectory, because
+        # plasma-welcome loads every file in extra-pages as a page.
+        mkdir -p "$root/usr/share/plasma/plasma-welcome/extra-pages/kzhento"
         printf 'GenericPage {\n    heading: i18nc("@info:window", "Welcome to K-Zhento | Friendly Computing")\n}\n' \
             >"$root/usr/share/plasma/plasma-welcome/extra-pages/01-Kubuntu.qml"
+        printf 'GenericPage {\n    heading: i18nc("@info:window", "Welcome to Kubuntu | Friendly Computing")\n}\n' \
+            >"$root/usr/share/plasma/plasma-welcome/extra-pages/kzhento/01-Kubuntu.qml.zhento-orig"
+        printf '\211PNG\r\n\032\n' \
+            >"$root/usr/share/plasma/plasma-welcome/extra-pages/kzhento/kzhento-logo.png"
         printf '[General]\nName=K-Zhento\nLogoPath=start-here-kde\n' >"$root/etc/xdg/kcm-about-distrorc"
         printf 'PRETTY_NAME="KzhenTo 0.1.0"\nLOGO=start-here-kde\n' >"$root/etc/os-release"
         mkdir -p "$root/usr/share/icons/hicolor/128x128/places" \
@@ -190,6 +197,7 @@ for expected in \
     "welcome center catalogue not branded: en" \
     "welcome center catalogue not branded: zh_CN" \
     "welcome center page is not K-Zhento" \
+    "welcome center wordmark missing from extra-pages/kzhento/" \
     "about page name is not K-Zhento" \
     "about page icon missing: no hicolor 128x128/places/start-here-kde.png" \
     "breeze still ships the stock start-here-kde.svg next to the Kzhento PNG" \
@@ -223,6 +231,33 @@ case "$out" in
 *)
     printf '%s\n' "$out" >&2
     fail "the initramfs check passed for stock artwork"
+    ;;
+esac
+
+# --- extra-pages: a file beside the page is a page ----------------------
+# This is the defect the fix exists for: the stock backup and the wordmark were
+# written next to 01-Kubuntu.qml, where plasma-welcome loads them as two more
+# entries in the tour. The page itself is still rebranded, so every other
+# welcome-center check passes - only the count sees it.
+package "$TMP/strays" branded
+printf 'GenericPage {\n    heading: "Welcome to Kubuntu | Friendly Computing"\n}\n' \
+    >"$TMP/root-branded/usr/share/plasma/plasma-welcome/extra-pages/01-Kubuntu.qml.zhento-orig"
+printf '\211PNG\r\n\032\n' \
+    >"$TMP/root-branded/usr/share/plasma/plasma-welcome/extra-pages/kzhento-logo.png"
+rm -f "$TMP/strays/filesystem.squashfs"
+mksquashfs "$TMP/root-branded" "$TMP/strays/filesystem.squashfs" \
+    -noappend -no-progress -quiet -comp gzip >/dev/null
+status=0
+out=$(bash "$PROBE" "$TMP/strays" 2>&1) || status=$?
+[ "$status" -ne 0 ] || {
+    printf '%s\n' "$out" >&2
+    fail "an image with strays beside the page exited 0"
+}
+case "$out" in
+*"welcome center has 3 entries in extra-pages"*) ok "strays beside the page are reported as extra tour entries" ;;
+*)
+    printf '%s\n' "$out" >&2
+    fail "the extra-pages check did not count the strays"
     ;;
 esac
 

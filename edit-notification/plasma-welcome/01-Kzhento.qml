@@ -14,9 +14,12 @@
  *  ships no plasma-welcome .mo for the untranslated source language. Replacing
  *  the file is therefore the only way to change what that page says.
  *
- *  The original is kept next to this one as 01-Kubuntu.qml.zhento-orig so the
- *  stock page can be put back, and so an upgrade of plasma-welcome can be
- *  diffed against it.
+ *  The original is kept in the kzhento/ subdirectory of extra-pages/ as
+ *  01-Kubuntu.qml.zhento-orig so the stock page can be put back, and so an
+ *  upgrade of plasma-welcome can be diffed against it. It goes in a
+ *  subdirectory, not next to this page: plasma-welcome loads every file in
+ *  extra-pages/ as a page, whatever it is called, so a backup or an image
+ *  written beside this one would appear in the tour as another page.
  *
  *  The description keeps the i18nc calls: this file is installed at the same
  *  path as the page it replaces, so the translated strings other locales
@@ -60,10 +63,13 @@ GenericPage {
         Image {
             id: features
             // Rendered from the Kzhento logo by edit-plymouth/render.py, which
-            // is what edit-notification/edit-welcome.sh installs next to this
-            // page. A file path rather than an icon name: the page wants the
-            // wordmark at a fixed size, not a themed icon.
-            source: "/usr/share/plasma/plasma-welcome/extra-pages/kzhento-logo.png"
+            // is what edit-notification/edit-welcome.sh installs. It lives in
+            // extra-pages/kzhento/, not beside this page: plasma-welcome loads
+            // every file in extra-pages as a page, and a PNG there comes back
+            // as an error page in the tour. A file path rather than an icon
+            // name: the page wants the wordmark at a fixed size, not a themed
+            // icon.
+            source: "/usr/share/plasma/plasma-welcome/extra-pages/kzhento/kzhento-logo.png"
             mipmap : true
             Layout.topMargin       : 0 - Kirigami.Units.gridUnit
             Layout.leftMargin      : Kirigami.Units.gridUnit * 3

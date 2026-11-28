@@ -13,6 +13,9 @@ REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
 ISO=${1:-}
 VERSION=${2:-}
 
+# shellcheck source=tests/lib/welcome-pages.sh
+. "$REPO_DIR/tests/lib/welcome-pages.sh"
+
 die() {
     printf 'XX  %s\n' "$*" >&2
     exit 1
@@ -331,12 +334,32 @@ ok "Welcome Center page rebranded: /$about_page"
 
 # It draws a wordmark from the image, so the page is only correct if that file is
 # there too - a missing PNG is a blank slot, not a fallback.
-unsquashfs -cat "$TMP/$layer" /usr/share/plasma/plasma-welcome/extra-pages/kzhento-logo.png \
-    >"$TMP/welcome-logo.png" 2>/dev/null ||
-    die "Missing in image: /usr/share/plasma/plasma-welcome/extra-pages/kzhento-logo.png"
+welcome_logo=usr/share/plasma/plasma-welcome/extra-pages/kzhento/kzhento-logo.png
+unsquashfs -cat "$TMP/$layer" "/$welcome_logo" >"$TMP/welcome-logo.png" 2>/dev/null ||
+    die "Missing in image: /$welcome_logo"
 [ "$(head -c 8 "$TMP/welcome-logo.png" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ] ||
     die "The Welcome Center wordmark is not a PNG"
 ok "Welcome Center wordmark present"
+
+# The page is the only file in extra-pages that plasma-welcome loads as a page:
+# App::distroPages() lists every QDir::Files entry there, with no name filter,
+# and Qt parses a file by its content rather than its extension. The stock backup
+# (kept for rollback, in kzhento/) and the wordmark therefore have to live in a
+# subdirectory. When they were siblings, the tour showed the stock Kubuntu page
+# again one click after ours, plus an error page for the PNG - a defect that is
+# invisible to every check above, because all three files are individually valid.
+welcome_dir=usr/share/plasma/plasma-welcome/extra-pages
+pages=$(enumerate_welcome_pages "$TMP/$layer" "$welcome_dir")
+[ "$pages" = "01-Kubuntu.qml" ] ||
+    die "extra-pages holds entries plasma-welcome would load as pages: $(printf '%s' "$pages" | tr '\n' ' ') (only 01-Kubuntu.qml may be there)"
+ok "exactly one Welcome Center page in the image"
+
+# The backup still has to exist, or a bad plasma-welcome upgrade cannot be
+# diffed against what it replaced and the change cannot be undone.
+unsquashfs -cat "$TMP/$layer" \
+    "/$welcome_dir/kzhento/01-Kubuntu.qml.zhento-orig" >/dev/null 2>&1 ||
+    die "The stock Welcome Center page was not kept as /$welcome_dir/kzhento/01-Kubuntu.qml.zhento-orig"
+ok "stock Welcome Center page kept as kzhento/*.zhento-orig"
 
 # Wallpapers: the stock Kubuntu kpackages are removed and kept out by a dpkg
 # path filter, and the default names a wallpaper that is actually installed.
@@ -384,19 +407,6 @@ Kubuntu | KubuntuBlack | KubuntuLight)
     ;;
 esac
 ok "the lock screen does not name a removed wallpaper"
-
-# The stock page is kept for rollback, and *only* as the backup: a second *.qml
-# in that directory is enumerated by plasma-welcome as one more page.
-if unsquashfs -cat "$TMP/$layer" \
-    /usr/share/plasma/plasma-welcome/extra-pages/01-Kubuntu.qml.zhento-orig >/dev/null 2>&1; then
-    ok "stock Welcome Center page kept as .zhento-orig"
-else
-    die "The stock Welcome Center page was not kept as .zhento-orig"
-fi
-pages=$(unsquashfs -ll "$TMP/$layer" /usr/share/plasma/plasma-welcome/extra-pages 2>/dev/null |
-    awk '$NF ~ /\.qml$/ { n++ } END { print n + 0 }')
-[ "$pages" -eq 1 ] || die "$pages .qml pages in extra-pages, expected exactly 1"
-ok "exactly one Welcome Center page in the image"
 
 unsquashfs -cat "$TMP/$layer" /etc/xdg/kcm-about-distrorc >"$TMP/kcm-about-distrorc" 2>/dev/null ||
     die "Missing in image: /etc/xdg/kcm-about-distrorc"

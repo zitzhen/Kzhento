@@ -167,7 +167,7 @@ Kubuntu 自带的视觉元素在七个位置被替换，每个位置对应 `buil
 | `/usr/share/pixmaps` 里的发行版字标 | `ubuntu-logo-text-dark.png` | `edit-logo.sh/edit-pixmaps.sh` |
 | 发行版图标（`start-here-kde`） | 各图标主题的 `places/*/start-here-kde.*` | `edit-logo.sh/edit-icons.sh` |
 | 欢迎中心通知 | `kubuntu-notification-helper.mo` 语言包 | `edit-notification/edit-notification.sh` |
-| 欢迎中心首页 | `plasma-welcome/extra-pages/01-Kubuntu.qml` | `edit-notification/edit-welcome.sh` |
+| 欢迎中心首页 | `plasma-welcome/extra-pages/01-Kubuntu.qml`（备份与字标在 `extra-pages/kzhento/`） | `edit-notification/edit-welcome.sh` |
 | 「关于本系统」页面 | `/etc/xdg/kcm-about-distrorc` | `edit-os-release/edit-about-system.sh` |
 
 - 「默认壁纸」并不是一项设置。`edit-wallpaper/set-default-wallpaper.sh` 会同时改写 Plasma 读取壁纸的三个地方：look-and-feel 的 `[Wallpaper] Image=`、生成新账户 `appletsrc` 的布局脚本（Kubuntu 的主题把自家壁纸和昼夜标记写死在那里）、以及锁屏的 `[Greeter][Wallpaper]` 段。脚本只改动指向自带 Kubuntu 壁纸（或目标壁纸自身）的条目，Breeze 自己的 `Next` 默认值保持不变。随后 `remove-kubuntu-wallpapers.sh` 删除三个 `kubuntu-wallpapers` kpackage，并安装 dpkg **路径过滤器**（`/etc/dpkg/dpkg.cfg.d/zhento-wallpapers`）——只删目录的话，下次升级或重装 `kubuntu-wallpapers` 会把它们解包回来，而该包是 `kubuntu-settings-desktop` 的硬依赖，无法直接卸载。`WALLPAPER=<名称>` 可换成镜像内任意已安装的 kpackage。
@@ -178,8 +178,8 @@ Kubuntu 自带的视觉元素在七个位置被替换，每个位置对应 `buil
 
 改动这部分时需要注意：
 
-- 欢迎中心是**两个独立的表面**。`kubuntu-notification-helper` 只负责弹出打开它的*通知*，其文案来自本仓库覆盖的 gettext 语言包；窗口的*内容*则是 `plasma-welcome` 的 `extra-pages/01-Kubuntu.qml`，标题、正文与两张图片都写死在 QML 里，而且上游对未翻译的源语言**没有** `plasma-welcome` 语言包，根本没有 msgid 可覆盖。只改通知的结果就是一个标题为 K-Zhento、内容却是 Kubuntu 导览的窗口——0.1.0 镜像正是如此。`edit-welcome.sh` 原地替换该页面并把原版留为 `.zhento-orig`；新页面用 `render.py` 渲染的字标，并去掉了 Donate 徽章（没有对应的 K-Zhento 募捐活动，指向别处会更糟）。
-- 页面是**按原文件名原地替换**，而不是新增一个：plasma-welcome 会枚举 `extra-pages/*.qml`，多一个文件就会在导览里多出一页。`.zhento-orig` 备份刻意不是 `.qml`，因此不会被枚举。
+- 欢迎中心是**两个独立的表面**。`kubuntu-notification-helper` 只负责弹出打开它的*通知*，其文案来自本仓库覆盖的 gettext 语言包；窗口的*内容*则是 `plasma-welcome` 的 `extra-pages/01-Kubuntu.qml`，标题、正文与两张图片都写死在 QML 里，而且上游对未翻译的源语言**没有** `plasma-welcome` 语言包，根本没有 msgid 可覆盖。只改通知的结果就是一个标题为 K-Zhento、内容却是 Kubuntu 导览的窗口——0.1.0 镜像正是如此。`edit-welcome.sh` 原地替换该页面并把原版留为 `extra-pages/kzhento/01-Kubuntu.qml.zhento-orig`；新页面用 `render.py` 渲染的字标，并去掉了 Donate 徽章（没有对应的 K-Zhento 募捐活动，指向别处会更糟）。
+- 页面**按原文件名原地替换**，这一步装的其他东西一律放进 `extra-pages/kzhento/`。plasma-welcome **并不**枚举 `extra-pages/*.qml`：`App::distroPages()` 列出的是 `QDir::Files`（没有任何文件名过滤），`Main.qml` 再把每个条目交给 `Qt.createComponent()`，而 Qt 按**内容**而不是扩展名选择解析器。也就是说，只要 `extra-pages/` 顶层有一个非隐藏、非目录的条目，它就是一页，叫什么名字都一样。0.1.0 时期的脚本把原版备份（`01-Kubuntu.qml.zhento-orig`，内容是完全合法的 QML）和字标（`kzhento-logo.png`）写在页面旁边，于是导览依次显示：K-Zhento 页、原版 Kubuntu 页、以及 PNG 的「此页面无法加载」错误页。任何形如 `*.qml` 的断言都发现不了它，因为这三个文件单独看都正确。现在两道闸门（`tests/lib/welcome-pages.sh`，由 `verify-artifact.sh` 与 `release-iso-probe.sh` 共用）按 plasma-welcome 的方式枚举该目录，安装脚本也会把旧版本留下的越界文件搬走。
 - 系统自带的 Breeze 里，`places/@2x` 与 `@3x` 目录是**指向普通目录的符号链接**，因此多个图标名会解析到同一个目录。`edit-icons.sh` 按真实路径去重并取其中最大的尺寸；若逐个名字写入，最终会在主题按 16 px 读取的目录里留下 48 px 的图。
 - 系统自带 `spinner` 主题里的 `watermark.png` 是 **dpkg 符号链接**，指向 `/usr/share/pixmaps/ubuntu-logo-text-dark.png`。`edit-plymouth.sh` 会把它换成普通文件，使开机画面不再依赖那张 pixmap；`edit-pixmaps.sh` 则把上游文件保留为 `.zhento-orig`。
 - Kzhento 主题使用 `two-step` 模块，绘制的是自己 `ImageDir` 里的 `animation-*.png`；系统自带 `spinner` 主题的 `throbber-*.png` 是该主题脚本的素材，**不会**被复制过来。`edit-plymouth.sh` 把渲染出的图标安装为 `animation-0001.png`，`tests/plymouth-payload.test.sh` 负责保证主题文件与安装脚本一致。

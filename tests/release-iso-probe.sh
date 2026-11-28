@@ -24,6 +24,11 @@
 
 set -euo pipefail
 
+REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
+
+# shellcheck source=tests/lib/welcome-pages.sh
+. "$REPO_DIR/tests/lib/welcome-pages.sh"
+
 TARGET=${1:-}
 [ -n "$TARGET" ] || {
     printf 'Usage: bash tests/release-iso-probe.sh <iso | extracted dir>\n' >&2
@@ -210,6 +215,28 @@ if image "/$welcome_page" 2>/dev/null | grep -q 'Welcome to K-Zhento'; then
     branded "welcome center page is K-Zhento"
 else
     stock "welcome center page is not K-Zhento (or plasma-welcome is absent)"
+fi
+
+# plasma-welcome loads every regular file in extra-pages as a page, with no name
+# filter and no extension check (App::distroPages() lists QDir::Files; Qt parses
+# a file by its content). A rebuild that leaves the stock backup or the wordmark
+# beside the page therefore ships a tour with the stock Kubuntu page one click
+# after ours, or an error page. Only 01-Kubuntu.qml may be there; anything else
+# this repository installs belongs in kzhento/.
+welcome_dir=usr/share/plasma/plasma-welcome/extra-pages
+welcome_entries=$(enumerate_welcome_pages "$SFS" "$welcome_dir")
+welcome_count=$(printf '%s\n' "$welcome_entries" | grep -c . || true)
+if [ "$welcome_count" -eq 1 ]; then
+    branded "welcome center has exactly one page in extra-pages"
+else
+    stock "welcome center has $welcome_count entries in extra-pages where plasma-welcome loads a page: $(printf '%s' "$welcome_entries" | tr '\n' ' ')"
+fi
+
+# It draws a wordmark, so the page is only right if the PNG is in the image.
+if present usr/share/plasma/plasma-welcome/extra-pages/kzhento/kzhento-logo.png; then
+    branded "welcome center wordmark installed under extra-pages/kzhento/"
+else
+    stock "welcome center wordmark missing from extra-pages/kzhento/"
 fi
 
 about=$(image /etc/xdg/kcm-about-distrorc || true)

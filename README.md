@@ -167,7 +167,7 @@ Kubuntu's own artwork is replaced on seven surfaces, each by a step that `build.
 | Distro wordmark in `/usr/share/pixmaps` | `ubuntu-logo-text-dark.png` | `edit-logo.sh/edit-pixmaps.sh` |
 | Distro icon (`start-here-kde`) | the icon themes' `places/*/start-here-kde.*` | `edit-logo.sh/edit-icons.sh` |
 | Welcome Center notification | `kubuntu-notification-helper.mo` catalogues | `edit-notification/edit-notification.sh` |
-| Welcome Center first page | `plasma-welcome/extra-pages/01-Kubuntu.qml` | `edit-notification/edit-welcome.sh` |
+| Welcome Center first page | `plasma-welcome/extra-pages/01-Kubuntu.qml` (backup and wordmark under `extra-pages/kzhento/`) | `edit-notification/edit-welcome.sh` |
 | "About this System" page | `/etc/xdg/kcm-about-distrorc` | `edit-os-release/edit-about-system.sh` |
 
 The splash artwork is generated from the logo rather than shipped as a static file, so it stays in sync with the brand: `edit-plymouth/render.py` produces a white-on-transparent watermark (the full logo, at the bottom of the boot screen), a 48×48 spinner frame and a 512×512 icon master, the last two cut from the same ringed "Kz", plus a 1024×309 wordmark for the Welcome Center page. The spinner and the watermark are recoloured for the black boot screen (charcoal ink to white, blue accents kept); the icon master and the wordmark keep the logo's own colours, because they are drawn on the light desktop. `tests/render.test.sh` checks all four.
@@ -176,8 +176,8 @@ The "About this System" page does **not** take an image path: `kcm_about-distro`
 
 Details worth knowing when changing this:
 
-- The Welcome Center window is two separate surfaces. `kubuntu-notification-helper` only supplies the *notification* that opens it, and its strings come from a gettext catalogue this repository overrides. The window's *content* is `plasma-welcome`'s `extra-pages/01-Kubuntu.qml`, where the heading, the body and both images are written into the QML itself — and upstream ships no `plasma-welcome` catalogue for the untranslated source language, so there is no msgid to override. Branding the notification alone leaves a window titled K-Zhento containing Kubuntu's tour, which is exactly what the 0.1.0 build shipped. `edit-welcome.sh` replaces that page in place and keeps the stock one as `.zhento-orig`; the replacement draws the wordmark rendered by `render.py` and drops the Donate badge rather than repointing it at a campaign that does not exist.
-- The page is replaced at its **stock file name**, not added under a new one: plasma-welcome enumerates `extra-pages/*.qml`, so a second file would appear as an extra page in the tour. The `.zhento-orig` backup is deliberately not a `.qml` file, which is why it is invisible to that enumeration.
+- The Welcome Center window is two separate surfaces. `kubuntu-notification-helper` only supplies the *notification* that opens it, and its strings come from a gettext catalogue this repository overrides. The window's *content* is `plasma-welcome`'s `extra-pages/01-Kubuntu.qml`, where the heading, the body and both images are written into the QML itself — and upstream ships no `plasma-welcome` catalogue for the untranslated source language, so there is no msgid to override. Branding the notification alone leaves a window titled K-Zhento containing Kubuntu's tour, which is exactly what the 0.1.0 build shipped. `edit-welcome.sh` replaces that page in place and keeps the stock one as `extra-pages/kzhento/01-Kubuntu.qml.zhento-orig`; the replacement draws the wordmark rendered by `render.py` and drops the Donate badge rather than repointing it at a campaign that does not exist.
+- The page is replaced at its **stock file name**, and everything else this step installs goes into `extra-pages/kzhento/`. plasma-welcome does *not* enumerate `extra-pages/*.qml`: `App::distroPages()` lists `QDir::Files` with no name filter, and `Main.qml` pushes every entry through `Qt.createComponent()`, which picks the parser by content rather than by extension. A file is a page if it is a non-hidden non-directory entry of `extra-pages/`, whatever it is called. The 0.1.0-era script wrote the stock backup (`01-Kubuntu.qml.zhento-orig`, entirely valid QML) and the wordmark (`kzhento-logo.png`) beside the page, so the tour showed K-Zhento's page, then the stock Kubuntu page again, then a "this page could not be loaded" error for the PNG — a defect that no `*.qml`-shaped assertion could catch, because every one of the three files was individually correct. Both gates now enumerate that directory the way plasma-welcome does (`tests/lib/welcome-pages.sh`, shared by `verify-artifact.sh` and `release-iso-probe.sh`), and the installer moves any strays left by an older build out of the way.
 - Breeze's `places/@2x` and `@3x` directories are **symlinks to the plain one** on a stock Kubuntu, so several icon names resolve to a single directory. `edit-icons.sh` collapses them by real path and keeps the largest size asked for; writing each name in turn left a 48 px image in the directory the theme reads for 16 px icons.
 - `watermark.png` in the stock `spinner` theme is a **dpkg symlink** to `/usr/share/pixmaps/ubuntu-logo-text-dark.png`. `edit-plymouth.sh` replaces it with a regular file, so the boot screen no longer depends on that pixmap, and `edit-pixmaps.sh` keeps the upstream file as `.zhento-orig`.
 - The Kzhento theme uses the `two-step` module, so it draws `animation-*.png` from its own `ImageDir`; the stock `spinner` theme's `throbber-*.png` frames are that theme's script assets and are deliberately **not** copied over. `edit-plymouth.sh` installs the rendered mark as `animation-0001.png`, and `tests/plymouth-payload.test.sh` keeps the theme file and the installer in agreement.
@@ -233,6 +233,7 @@ The checks are arranged by increasing cost. The lower layers are mandatory PR ga
 | Boot splash payload | `bash tests/plymouth-payload.test.sh` | bash; no root, no network | Yes |
 | Casper boot sync | `bash tests/casper-boot-sync.test.sh` | bash; no root, no network | Yes |
 | Release ISO probe test | `bash tests/release-iso-probe.test.sh` | bash, `mksquashfs`, `cpio`, `gzip`; no root, no network | Yes |
+| Welcome Center page enumeration | `bash tests/welcome-pages.test.sh` | bash, `mksquashfs`, `unsquashfs`; no root, no network | Yes |
 | Artifact verification | `bash tests/verify-artifact.sh <iso> <version>` | `xorriso`, `unsquashfs`, `md5sum`, `sha256sum` | No (blocks the build job) |
 | VM boot smoke | `bash tests/vm-smoke.sh <iso> [timeout]` | `qemu-system-x86_64`, OVMF | No (advisory) |
 
@@ -245,6 +246,7 @@ bash tests/preflight.test.sh
 bash tests/terminal.test.sh
 bash tests/plymouth-payload.test.sh
 bash tests/release-iso-probe.test.sh
+bash tests/welcome-pages.test.sh
 bash tests/render.test.sh
 ```
 

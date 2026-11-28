@@ -121,6 +121,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends squashfs-tools cpio
           bash tests/release-iso-probe.test.sh
 
+      - name: Welcome Center page enumeration tests
+        # plasma-welcome loads every file in extra-pages as a page, with no name
+        # or extension filter, so both gates that read a built image share this
+        # enumeration. It is one awk predicate over a squashfs listing, and the
+        # bug it exists for (a backup and a PNG beside the page becoming two
+        # extra pages in the tour) was invisible to every *.qml-based check.
+        # squashfs-tools is installed by the probe step above, so it is not
+        # installed again here.
+        run: bash tests/welcome-pages.test.sh
+
       - name: Artwork tests (boot splash + distro icon)
         run: |
           python3 -m pip install --quiet pillow
