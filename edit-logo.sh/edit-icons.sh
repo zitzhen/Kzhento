@@ -3,20 +3,32 @@
 # Author: Oliver Lin <oliver@liuxiaozhen.dev>
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Replace the stock KDE "start-here-kde" icon with the Kzhento mark.
+# Replace the stock KDE and Kubuntu icon artwork with the Kzhento mark.
 #
-# Why this file: the "About this System" page (kcm_about-distro) draws its logo
-# through Kirigami.Icon, and /etc/xdg/kcm-about-distrorc names that icon as
-# "start-here-kde": kinfocenter hands the string to QIcon::fromTheme(), which
-# only resolves icon names, never paths. The same icon name is what Plasma uses
-# for the application launcher. Installing the artwork under that name is
-# therefore what makes the About page - and the launcher - draw Kzhento.
+# Two icon names are branded, each for the surface that asks for it:
+#
+#  - start-here-kde: the "About this System" page (kcm_about-distro) draws its
+#    logo through Kirigami.Icon, and /etc/xdg/kcm-about-distrorc names that
+#    icon as "start-here-kde": kinfocenter hands the string to
+#    QIcon::fromTheme(), which only resolves icon names, never paths. The same
+#    icon name is what Plasma uses for the application launcher.
+#
+#  - start-here-kubuntu: the Kubuntu edition's kickoff button asks for it. The
+#    default panel (org.kubuntu.desktop.defaultPanel) writes
+#    writeConfig('icon', 'start-here-kubuntu') into the kickoff plasmoid, and
+#    the kubuntu-settings desktop update script re-asserts the same name on
+#    every login, so the taskbar button keeps drawing the round Kubuntu emblem
+#    even though the About page and the launcher are branded. Installing the
+#    mark under that name is what turns it into the Kzhento icon. The stock
+#    artwork for the name only exists as an SVG in breeze/places/16 plus its
+#    breeze-dark and hicolor symlinks, so the writes target the same size
+#    matrix as start-here-kde and any SVG is kept as .zhento-orig and removed.
 #
 # What is installed: a PNG per size directory, cut from the same ringed "Kz"
 # mark the boot splash uses (edit-plymouth/render.py renders it at 512 px). The
-# stock KDE bundles draw that icon as SVG, so the SVGs are kept as
+# stock bundles draw those icons as SVG, so the SVGs are kept as
 # <name>.zhento-orig and removed: leaving them next to the PNGs would let a
-# loader with a different preference keep drawing the KDE logo.
+# loader with a different preference keep drawing the old logo.
 #
 # Usage:
 #   sudo ./edit-icons.sh <logo dir> <target root>
@@ -34,7 +46,7 @@ log() { printf '==> %s\n' "$*"; }
 
 case "${1:-}" in
 -h | --help)
-    sed -n '6,25p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '6,37p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
 esac
@@ -76,37 +88,59 @@ log "Rendering the K-Zhento mark"
 ICONS="$root/usr/share/icons"
 [ -d "$ICONS" ] || die "No icon theme under $ICONS"
 
-# install_icon <size directory> <pixels>: one start-here-kde.png.
+# install_icon <size directory> <pixels> <icon name>: one <name>.png.
 #
 # The stock file is recorded once and then removed, whichever extension it had:
-# Breeze ships .svg, a theme installed by a package may ship .png. Leaving
-# either behind would keep a loader that prefers the old artwork on screen.
+# Breeze ships .svg (and start-here-kubuntu also .svgz), a theme installed by a
+# package may ship .png. Leaving any of them behind would keep a loader that
+# prefers the old artwork on screen.
 #
-# Removing the SVG has a second consequence: the stock theme also uses it as a
+# Removing an SVG has a second consequence: the stock theme also uses it as a
 # *target*. start-here-kde-plasma.svg and start-here-symbolic.svg are symlinks to
 # start-here-kde.svg in several size directories, so deleting the file would
-# leave the launcher's Plasma icon broken. Those links are pointed at the copy of
-# the stock artwork instead, which is what they drew before.
+# leave the launcher's Plasma icon broken. Those links are pointed at the copy
+# of the stock artwork instead, which is what they drew before.
+#
+# Symlinks that resolve *outside* the directory are left to the cross-theme
+# removal pass below: hicolor/scalable/places and breeze-dark/places/16 both
+# link start-here-kubuntu.svg(z) into breeze/places/16, so this function must
+# not delete or re-point them here - breeze-dark/places/16 is itself a separate
+# real directory in the plan.
 install_icon() {
     dir=$1
     size=$2
+    name=$3
 
-    for old in "$dir"/start-here-kde.svg "$dir"/start-here-kde.png; do
+    for old in "$dir/$name.svgz" "$dir/$name.svg" "$dir/$name.png"; do
         [ -e "$old" ] || [ -L "$old" ] || continue
+
+        target=$(readlink "$old" 2>/dev/null || true)
+        case "$target" in
+        *"/$name"*)
+            # A link into another directory (hicolor/scalable and
+            # breeze-dark/places/16): the cross-theme removal pass below
+            # handles it, since this function must not touch it here.
+            continue
+            ;;
+        esac
+
         [ -e "$old.zhento-orig" ] || [ -L "$old.zhento-orig" ] ||
             cp -a "$old" "$old.zhento-orig"
 
-        for link in "$dir"/*.svg; do
+        # Links in the same directory that drew this file get pointed at the
+        # copy of the stock artwork.
+        for link in "$dir"/*.svg "$dir"/*.svgz; do
             [ -L "$link" ] || continue
             case "$(readlink "$link")" in
-            start-here-kde.svg) ln -sfn start-here-kde.svg.zhento-orig "$link" ;;
+            "$name.svg") ln -sfn "$name.svg.zhento-orig" "$link" ;;
+            "$name.svgz") ln -sfn "$name.svgz.zhento-orig" "$link" ;;
             esac
         done
 
         rm -f "$old"
     done
 
-    "$PY_BIN" - "$WORK" "$dir/start-here-kde.png" "$size" <<'PY'
+    "$PY_BIN" - "$WORK" "$dir/$name.png" "$size" <<'PY'
 import sys
 from pathlib import Path
 
@@ -115,7 +149,7 @@ from PIL import Image
 work, dest, size = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
 Image.open(work / "mark.png").convert("RGBA").resize((size, size), Image.LANCZOS).save(dest)
 PY
-    chmod 0644 "$dir/start-here-kde.png"
+    chmod 0644 "$dir/$name.png"
 }
 
 # Collect "<directory> <pixels>" for every size the image's icon themes use.
@@ -167,11 +201,39 @@ END { for (i = 1; i <= n; i++) print order[i], best[order[i]] }' "$plan" >"$WORK
 
 installed=0
 while read -r dir size; do
-    install_icon "$dir" "$size"
+    # size counts directories, not icons; each directory gets both names so the
+    # counter only reflects unique directories.
+    install_icon "$dir" "$size" start-here-kde
+    install_icon "$dir" "$size" start-here-kubuntu
     installed=$((installed + 1))
 done <"$WORK/unique"
 
 [ "$installed" -gt 0 ] || die "No icon size directory found under $ICONS"
+
+# The stock start-here-kubuntu artwork is also referenced outside the size
+# directories the plan touches: hicolor/scalable/places and breeze-dark/places/16
+# both link start-here-kubuntu.svg(z) into breeze/places/16. install_icon turned
+# that file into a PNG, so those links would either dangle or - through the
+# scalable fallback every toolkit reads - keep drawing the old emblem, because
+# their *name* is still "start-here-kubuntu" and a loader that prefers SVG would
+# follow them to the stock mark. They are removed instead: unlike the launcher's
+# start-here-kde-plasma.svg links (a different icon name, kept at the stock
+# artwork), these link to the very icon being replaced. The stock SVG lives on
+# as <dir>/start-here-kubuntu.svg.zhento-orig in breeze/places/16, and the name
+# is now served by the PNGs in every declared directory (hicolor covers 16-512).
+# Only links are touched; a real SVG at these paths (a theme that declared its
+# own scalable copy) is the theme's own artwork and is left alone.
+for theme in hicolor breeze-dark breeze; do
+    for ctx in scalable/places places/16; do
+        p="$ICONS/$theme/$ctx"
+        [ -d "$p" ] || continue
+        for x in "$p/start-here-kubuntu.svg" "$p/start-here-kubuntu.svgz"; do
+            if [ -L "$x" ]; then
+                rm -f "$x"
+            fi
+        done
+    done
+done
 
 # A cache that lists a size directory's files would still point at the old
 # artwork. Only an existing cache is touched: hicolor ships one, the Breeze
@@ -188,4 +250,4 @@ for theme in hicolor breeze breeze-dark; do
     rm -f "$cache"
 done
 
-log "Done: start-here-kde is the Kzhento mark ($installed size directories)"
+log "Done: start-here-kde and start-here-kubuntu are the Kzhento mark ($installed size directories)"

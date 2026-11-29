@@ -436,9 +436,11 @@ apply_pixmap_logo() {
 }
 
 # ---------------------------------------------------------------------------
-# Distro icon: replace the stock start-here-kde artwork. This is what the "About
-# this System" page draws (LogoPath=start-here-kde) and what Plasma uses for the
-# application launcher, so it has to be the Kzhento mark, not the KDE bundle's.
+# Distro icon: replace the stock start-here-kde and start-here-kubuntu artwork.
+# start-here-kde is what the "About this System" page draws (LogoPath=start-here-kde)
+# and what Plasma uses for the application launcher; start-here-kubuntu is what
+# the Kubuntu edition's kickoff taskbar button asks for. Both have to be the
+# Kzhento mark, not the KDE/Kubuntu bundle's.
 # ---------------------------------------------------------------------------
 apply_icons() {
     local script="$SELF_DIR/edit-logo.sh/edit-icons.sh"
@@ -447,17 +449,18 @@ apply_icons() {
         warn "edit-logo.sh/edit-icons.sh is missing, skipping the distro icon"
         return 0
     }
-    # The step rewrites the start-here-kde entries of the icon themes' Places
-    # directories; an image without KDE has neither, and then there is no About
-    # page to brand either. Check for the directory the step actually writes,
-    # not just for /usr/share/icons, so a half-present tree is a skip with a
-    # reason rather than a failure halfway through the install.
+    # The step rewrites the start-here-kde / start-here-kubuntu entries of the
+    # icon themes' Places directories; an image without KDE has neither, and
+    # then there is no About page to brand either. Check for the directory the
+    # step actually writes, not just for /usr/share/icons, so a half-present
+    # tree is a skip with a reason rather than a failure halfway through the
+    # install.
     if ! ls -d "$ROOT_DIR"/usr/share/icons/*/places >/dev/null 2>&1; then
         warn "No icon theme with Places directories in the image, skipping the distro icon"
         return 0
     fi
 
-    log "Installing Kzhento start-here-kde icon"
+    log "Installing Kzhento start-here-kde / start-here-kubuntu icons"
     sh "$script" "$SELF_DIR/logo" "$ROOT_DIR" || die "Failed to install the distro icon"
 }
 
