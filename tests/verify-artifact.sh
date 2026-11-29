@@ -466,6 +466,44 @@ unsquashfs -cat "$TMP/$layer" /usr/share/icons/breeze/places/64/start-here-kde.s
     die "The stock start-here-kde.svg was not kept as .zhento-orig"
 ok "breeze keeps the Kzhento PNG and the stock SVG only as .zhento-orig"
 
+# The taskbar launcher (kickoff) asks for a different icon name: the Kubuntu
+# edition's default panel writes writeConfig('icon', 'start-here-kubuntu') and
+# re-asserts it on every login, so that name has to resolve to the mark too.
+# Its stock artwork only exists at 16 px in Breeze (an SVG, plus linked copies
+# in breeze-dark and hicolor/scalable), and the kickoff button draws it small,
+# so the 16 px PNG is what resolves. The SVG is kept only as .zhento-orig.
+mode=$(unsquashfs -lls "$TMP/$layer" /usr/share/icons/breeze/places/16/start-here-kubuntu.png 2>/dev/null |
+    sed -n 's/^\([^ ]*\) [^ ]* *[0-9]* [0-9-]* [0-9:]* squashfs-root\(.*\)$/\1 \2/p' |
+    awk '$2 == "/usr/share/icons/breeze/places/16/start-here-kubuntu.png" { print $1; exit }')
+case "$mode" in
+-*) ok "breeze start-here-kubuntu.png is a regular file" ;;
+"") die "Missing in image: /usr/share/icons/breeze/places/16/start-here-kubuntu.png" ;;
+*) die "breeze start-here-kubuntu.png is not a regular file (mode $mode)" ;;
+esac
+for f in start-here-kubuntu.svg start-here-kubuntu.svgz; do
+    if unsquashfs -cat "$TMP/$layer" "/usr/share/icons/breeze/places/16/$f" \
+        >/dev/null 2>&1; then
+        die "The stock Kubuntu $f is still in the image; it must be removed, not just shadowed"
+    fi
+done
+unsquashfs -cat "$TMP/$layer" /usr/share/icons/breeze/places/16/start-here-kubuntu.svg.zhento-orig \
+    >/dev/null 2>&1 ||
+    die "The stock start-here-kubuntu.svg was not kept as .zhento-orig"
+unsquashfs -cat "$TMP/$layer" /usr/share/icons/breeze/places/16/start-here-kubuntu.svgz.zhento-orig \
+    >/dev/null 2>&1 ||
+    die "The stock start-here-kubuntu.svgz was not kept as .zhento-orig"
+# hicolor/scalable/places links the stock SVG (and its .svgz twin); the image's
+# build removes those links (the name is now served by the PNGs in the declared
+# directories), and any survivor would keep the name resolvable to the old
+# emblem or dangle.
+for f in start-here-kubuntu.svg start-here-kubuntu.svgz; do
+    if unsquashfs -lls "$TMP/$layer" "/usr/share/icons/hicolor/scalable/places/$f" \
+        2>/dev/null | grep -q "$f"; then
+        die "stale hicolor/scalable/places/$f survives; the stock link must be removed"
+    fi
+done
+ok "taskbar launcher icon (start-here-kubuntu) is the Kzhento mark"
+
 # 10. The initramfs GRUB loads must be this build's, carrying the live-boot
 #     config.
 #

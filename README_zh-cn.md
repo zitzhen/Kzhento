@@ -158,7 +158,7 @@ sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 
 ### 品牌替换
 
-Kubuntu 自带的视觉元素在七个位置被替换，每个位置对应 `build.sh` 在解包层内执行的一步：
+Kubuntu 自带的视觉元素在八个位置被替换，每个位置对应 `build.sh` 在解包层内执行的一步：
 
 | 位置 | 由什么控制 | 对应步骤 |
 |---|---|---|
@@ -169,12 +169,15 @@ Kubuntu 自带的视觉元素在七个位置被替换，每个位置对应 `buil
 | 欢迎中心通知 | `kubuntu-notification-helper.mo` 语言包 | `edit-notification/edit-notification.sh` |
 | 欢迎中心首页 | `plasma-welcome/extra-pages/01-Kubuntu.qml`（备份与字标在 `extra-pages/kzhento/`） | `edit-notification/edit-welcome.sh` |
 | 「关于本系统」页面 | `/etc/xdg/kcm-about-distrorc` | `edit-os-release/edit-about-system.sh` |
+| 任务栏启动器（Kickoff）按钮 | `start-here-kubuntu` 图标 | `edit-logo.sh/edit-icons.sh` |
 
 - 「默认壁纸」并不是一项设置。`edit-wallpaper/set-default-wallpaper.sh` 会同时改写 Plasma 读取壁纸的三个地方：look-and-feel 的 `[Wallpaper] Image=`、生成新账户 `appletsrc` 的布局脚本（Kubuntu 的主题把自家壁纸和昼夜标记写死在那里）、以及锁屏的 `[Greeter][Wallpaper]` 段。脚本只改动指向自带 Kubuntu 壁纸（或目标壁纸自身）的条目，Breeze 自己的 `Next` 默认值保持不变。随后 `remove-kubuntu-wallpapers.sh` 删除三个 `kubuntu-wallpapers` kpackage，并安装 dpkg **路径过滤器**（`/etc/dpkg/dpkg.cfg.d/zhento-wallpapers`）——只删目录的话，下次升级或重装 `kubuntu-wallpapers` 会把它们解包回来，而该包是 `kubuntu-settings-desktop` 的硬依赖，无法直接卸载。`WALLPAPER=<名称>` 可换成镜像内任意已安装的 kpackage。
 
 开机素材由 Logo 现场渲染而非随仓库提供，因此始终与品牌一致：`edit-plymouth/render.py` 生成白墨透明的整幅水印（显示在开机画面底部）、48×48 的转圈帧与 512×512 的图标母版（后两者取自同一块带圆环的「Kz」），以及 1024×309 的欢迎中心字标。水印与转圈帧按黑底重新着色（炭灰墨迹改白、保留蓝色点缀），图标母版与字标保留 Logo 自身的颜色，因为它们显示在浅色桌面上。`tests/render.test.sh` 校验这四种输出。
 
-「关于本系统」页面**不接受图片路径**：`kcm_about-distro` 把 `LogoPath` 交给 `QIcon::fromTheme()`，而它只解析图标*名称*。所以该页面的 Logo 就是这个 `start-here-kde` 图标，把它换成 Kzhento 的是 `edit-logo.sh/edit-icons.sh`。该脚本为 Breeze、Breeze Dark 与 hicolor 的每个尺寸目录（16 px 到 512 px，含 HiDPI 变体）写入 PNG，并把系统自带的 KDE SVG 保留为 `start-here-kde.svg.zhento-orig` 后**删除**——只遮挡不删除的话，偏好 SVG 的加载器仍会退回原图。Plasma 的应用启动器用的正是同一个图标名，因此启动器也由这一步一并换掉，`tests/edit-icons.test.sh` 覆盖了它。
+「关于本系统」页面**不接受图片路径**：`kcm_about-distro` 把 `LogoPath` 交给 `QIcon::fromTheme()`，而它只解析图标*名称*。所以该页面的 Logo 就是这个 `start-here-kde` 图标，把它换成 Kzhento 的是 `edit-logo.sh/edit-icons.sh`。该脚本为 Breeze、Breeze Dark 与 hicolor 的每个尺寸目录（16 px 到 512 px，含 HiDPI 变体）写入 PNG，并把系统自带的 KDE SVG 保留为 `start-here-kde.svg.zhento-orig` 后**删除**——只遮挡不删除的话，偏好 SVG 的加载器仍会退回原图。
+
+任务栏启动器是**另一个图标名** `start-here-kubuntu`：Kubuntu 的默认面板（`org.kubuntu.desktop.defaultPanel`）会把 `icon=start-here-kubuntu` 写进 kickoff 组件，kubuntu-settings 还在每次登录时重新强调同一个名字，所以在此之前任务栏按钮一直画着圆形的 Kubuntu 徽标，而「关于本系统」页面和应用启动器图标早已换掉。它的自带素材只有 `breeze/places/16` 里的一个 SVG（外加一个 `.svgz` 孪生文件），`breeze-dark/places/16` 与 `hicolor/scalable/places` 则是指向它的链接——按钮很小，所以解析到的是 16 px 的 PNG。同一次 `edit-icons.sh` 运行会把该名字的图标装进每个声明的尺寸目录、把自带 SVG 留为 `start-here-kubuntu.svg.zhento-orig`、删除 `.svgz`，并移除跨主题链接：它们指向的正是被删除的那个文件，而且只要链接残留，hicolor 的 scalable 回退就会让这个名字继续解析到旧徽标。`tests/edit-icons.test.sh` 与两道发布闸门都同时覆盖两个名字。
 
 改动这部分时需要注意：
 

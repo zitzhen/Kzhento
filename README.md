@@ -70,7 +70,7 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 ├── edit-logo.sh/
 │   ├── edit-logo.sh          # Download + install Kzhento logo into the image
 │   ├── edit-pixmaps.sh       # Replace /usr/share/pixmaps/ubuntu-logo-text-dark.png with the wordmark
-│   └── edit-icons.sh         # Replace the start-here-kde icon (About page + launcher)
+│   └── edit-icons.sh         # Replace the start-here-kde / start-here-kubuntu icons (About page + launcher)
 ├── edit-plymouth/
 │   ├── render.py             # Render the logo into boot artwork, icon master and wordmark
 │   ├── plymouth/minimal.plymouth # The Kzhento boot theme (two-step module)
@@ -158,7 +158,7 @@ Both scripts also run against a real system or an unpacked root: `sudo ./edit-te
 
 ### Branding
 
-Kubuntu's own artwork is replaced on seven surfaces, each by a step that `build.sh` runs inside the unpacked layer:
+Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.sh` runs inside the unpacked layer:
 
 | Surface | Controlled by | Step |
 |---|---|---|
@@ -169,10 +169,13 @@ Kubuntu's own artwork is replaced on seven surfaces, each by a step that `build.
 | Welcome Center notification | `kubuntu-notification-helper.mo` catalogues | `edit-notification/edit-notification.sh` |
 | Welcome Center first page | `plasma-welcome/extra-pages/01-Kubuntu.qml` (backup and wordmark under `extra-pages/kzhento/`) | `edit-notification/edit-welcome.sh` |
 | "About this System" page | `/etc/xdg/kcm-about-distrorc` | `edit-os-release/edit-about-system.sh` |
+| Taskbar launcher (Kickoff) button | the `start-here-kubuntu` icon | `edit-logo.sh/edit-icons.sh` |
 
 The splash artwork is generated from the logo rather than shipped as a static file, so it stays in sync with the brand: `edit-plymouth/render.py` produces a white-on-transparent watermark (the full logo, at the bottom of the boot screen), a 48×48 spinner frame and a 512×512 icon master, the last two cut from the same ringed "Kz", plus a 1024×309 wordmark for the Welcome Center page. The spinner and the watermark are recoloured for the black boot screen (charcoal ink to white, blue accents kept); the icon master and the wordmark keep the logo's own colours, because they are drawn on the light desktop. `tests/render.test.sh` checks all four.
 
-The "About this System" page does **not** take an image path: `kcm_about-distro` hands `LogoPath` to `QIcon::fromTheme()`, which only resolves icon *names*. So the logo on that page is the `start-here-kde` icon, and `edit-logo.sh/edit-icons.sh` is what puts Kzhento there. It writes a PNG into every size directory of the Breeze, Breeze Dark and hicolor themes (16 px up to 512 px, HiDPI variants included) and moves the stock KDE SVG aside as `start-here-kde.svg.zhento-orig` — the SVG is removed rather than shadowed, so a loader with a different preference cannot fall back to it. The same icon name is what Plasma uses for the application launcher, so the launcher is branded by the same step, and `tests/edit-icons.test.sh` covers it.
+The "About this System" page does **not** take an image path: `kcm_about-distro` hands `LogoPath` to `QIcon::fromTheme()`, which only resolves icon *names*. So the logo on that page is the `start-here-kde` icon, and `edit-logo.sh/edit-icons.sh` is what puts Kzhento there. It writes a PNG into every size directory of the Breeze, Breeze Dark and hicolor themes (16 px up to 512 px, HiDPI variants included) and moves the stock KDE SVG aside as `start-here-kde.svg.zhento-orig` — the SVG is removed rather than shadowed, so a loader with a different preference cannot fall back to it.
+
+The taskbar launcher is a **second icon name**, `start-here-kubuntu`: the Kubuntu default panel (`org.kubuntu.desktop.defaultPanel`) writes `icon=start-here-kubuntu` into the kickoff plasmoid and kubuntu-settings re-asserts it on every login, so before this change the taskbar button kept drawing the round Kubuntu emblem while the About page and the application-launcher icon were already branded. Its stock artwork exists only as an SVG (plus a `.svgz` twin) in `breeze/places/16`, with `breeze-dark/places/16` and `hicolor/scalable/places` linking into it — the button is small, so the 16 px PNG is the copy that resolves. The same `edit-icons.sh` run installs the mark under that name into every declared size directory, keeps the stock SVG as `start-here-kubuntu.svg.zhento-orig`, removes the `.svgz`, and deletes the cross-theme links: they pointed at the very file that is gone, and through hicolor's scalable fallback a surviving link would keep the *name* resolvable to the old emblem. `tests/edit-icons.test.sh` and both release gates cover both names.
 
 Details worth knowing when changing this:
 

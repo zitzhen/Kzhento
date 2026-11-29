@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Tests for edit-logo.sh/edit-icons.sh, the step that puts the Kzhento mark in
-# place of the stock start-here-kde artwork.
+# place of the stock start-here-kde and start-here-kubuntu artwork.
 #
 # What this guards, and why each part is a real failure mode:
 #
@@ -15,6 +15,11 @@
 #     that directory is declared for
 #   - the stock SVG is moved aside, not left next to the PNG: a loader that
 #     prefers SVG would otherwise keep drawing the KDE logo
+#   - the taskbar launcher is a second icon name (start-here-kubuntu), which a
+#     stock Kubuntu ships only at 16 px in Breeze plus gzip copy and
+#     breeze-dark/hicolor links: it has to get the PNG, keep its stock SVG only
+#     as .zhento-orig, and lose the cross-theme links that would otherwise keep
+#     resolving the name to the old emblem through the scalable fallback
 #   - a theme whose @2x/@3x directories are symlinks to the plain one gets one
 #     image per real directory, at the largest size asked for - writing each
 #     name in turn used to leave a 48 px image where the theme reads 16 px
@@ -78,6 +83,9 @@ svg_stub='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect widt
 # make_root <dir>: an image tree with the icon themes build.sh brands. The
 # @2x/@3x directories are symlinks, exactly like a stock Kubuntu, and hicolor
 # has no start-here-kde at all, because the stock one lives in the KDE bundles.
+# Like a stock Kubuntu, the taskbar icon (start-here-kubuntu) ships only in
+# breeze/places/16 (an SVG plus a gzip copy), with breeze-dark/places/16 and
+# hicolor/scalable/places linking the SVG in.
 make_root() {
     local root=$1
     local base="$root/usr/share/icons"
@@ -92,9 +100,28 @@ make_root() {
         ln -s "$n" "$base/breeze/places/$n@2x"
         ln -s "$n" "$base/breeze/places/$n@3x"
     done
+    # The taskbar icon's stock artwork lives at 16 px (the size the taskbar
+    # button draws). The .svgz is a real file in Breeze, alongside the .svg.
+    printf '%s\n' "$svg_stub" >"$base/breeze/places/16/start-here-kubuntu.svg"
+    printf '%s\n' "$svg_stub" | gzip >"$base/breeze/places/16/start-here-kubuntu.svgz"
     # breeze-dark inherits breeze's dimensions but ships its own place icons.
     mkdir -p "$base/breeze-dark"
     cp -a "$base/breeze/places" "$base/breeze-dark/places"
+    # In a stock Kubuntu breeze-dark's kubuntu entry is a link into breeze,
+    # not a copy (which the cp above would have produced).
+    rm -f "$base/breeze-dark/places/16/start-here-kubuntu.svg" \
+        "$base/breeze-dark/places/16/start-here-kubuntu.svgz"
+    ln -s ../../../breeze/places/16/start-here-kubuntu.svg \
+        "$base/breeze-dark/places/16/start-here-kubuntu.svg"
+    ln -s ../../../breeze/places/16/start-here-kubuntu.svgz \
+        "$base/breeze-dark/places/16/start-here-kubuntu.svgz"
+    # hicolor/scalable/places carries the flexible-size link a stock Kubuntu
+    # ships; the declared-size directories have no kubuntu entry at all.
+    mkdir -p "$base/hicolor/scalable/places"
+    ln -s ../../../breeze/places/16/start-here-kubuntu.svg \
+        "$base/hicolor/scalable/places/start-here-kubuntu.svg"
+    ln -s ../../../breeze/places/16/start-here-kubuntu.svgz \
+        "$base/hicolor/scalable/places/start-here-kubuntu.svgz"
     printf '[Icon Theme]\nName=Breeze\nInherits=hicolor\n' >"$base/breeze/index.theme"
     printf '[Icon Theme]\nName=Breeze Dark\nInherits=breeze,hicolor\n' >"$base/breeze-dark/index.theme"
     for d in 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do
@@ -249,6 +276,62 @@ if problems:
 print(f"ok  128 px icon is the mark: {len(inks)} ink pixels, {len(blues)} of them blue")
 PY
 ok "the installed image is the Kzhento mark, not a placeholder"
+
+# 3a. The taskbar launcher is a second icon name, start-here-kubuntu. A stock
+#     Kubuntu ships it only at 16 px in Breeze (an SVG plus a gzip copy), with
+#     the breeze-dark/places/16 and hicolor/scalable/places links pointing into
+#     breeze. After branding, every declared size directory has the PNG - the
+#     same mark, same size as start-here-kde in that directory - the stock SVG
+#     is kept only as .zhento-orig, and the cross-theme links are gone, so the
+#     scalable fallback cannot keep resolving the name to the old emblem.
+for theme in breeze breeze-dark; do
+    [ -f "$root/usr/share/icons/$theme/places/16/start-here-kubuntu.png" ] ||
+        fail "$theme/places/16 has no start-here-kubuntu.png"
+    cmp -s "$root/usr/share/icons/$theme/places/16/start-here-kubuntu.png" \
+        "$root/usr/share/icons/$theme/places/16/start-here-kde.png" ||
+        fail "$theme/places/16 kubuntu icon is not the same mark as the kde icon"
+done
+for theme in breeze breeze-dark; do
+    for n in 22 24 32 48 64 96; do
+        [ -f "$root/usr/share/icons/$theme/places/$n/start-here-kubuntu.png" ] ||
+            fail "$theme/places/$n has no start-here-kubuntu.png"
+        # A stock Kubuntu ships no kubuntu artwork in these directories at all,
+        # so there is nothing to back up - just the new PNG.
+        [ ! -e "$root/usr/share/icons/$theme/places/$n/start-here-kubuntu.svg" ] ||
+            fail "$theme/places/$n still has the stock start-here-kubuntu.svg"
+    done
+done
+# The 16 px directory shipped both a .svg and a .svgz; both are backed up and
+# both are removed from the tree.
+[ -f "$root/usr/share/icons/breeze/places/16/start-here-kubuntu.svg.zhento-orig" ] ||
+    fail "breeze/places/16 lost the stock svg backup"
+[ -f "$root/usr/share/icons/breeze/places/16/start-here-kubuntu.svgz.zhento-orig" ] ||
+    fail "breeze/places/16 lost the stock svgz backup"
+[ ! -e "$root/usr/share/icons/breeze/places/16/start-here-kubuntu.svg" ] ||
+    fail "breeze/places/16 still has start-here-kubuntu.svg"
+[ ! -e "$root/usr/share/icons/breeze/places/16/start-here-kubuntu.svgz" ] ||
+    fail "breeze/places/16 still has start-here-kubuntu.svgz"
+# breeze-dark/places/16 ships only the PNG: its stock entry was a link into
+# breeze, never a real file, so no backup appeared there.
+[ ! -e "$root/usr/share/icons/breeze-dark/places/16/start-here-kubuntu.svg.zhento-orig" ] ||
+    fail "breeze-dark/places/16 gained a backup for a file that was only a link"
+# hicolor/scalable/places: the flexible-size links are removed with the stock
+# SVG they pointed at.
+[ ! -e "$root/usr/share/icons/hicolor/scalable/places/start-here-kubuntu.svg" ] ||
+    fail "hicolor/scalable/places still links the stock start-here-kubuntu.svg"
+[ ! -e "$root/usr/share/icons/hicolor/scalable/places/start-here-kubuntu.svgz" ] ||
+    fail "hicolor/scalable/places still links the stock start-here-kubuntu.svgz"
+# hicolor, the fallback every toolkit reads, carries the kubuntu name too, at
+# every declared size and identical to start-here-kde at 128 (the size the
+# About page resolves; the taskbar button itself is the 16 px Breeze copy).
+for d in 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do
+    f="$root/usr/share/icons/hicolor/$d/places/start-here-kubuntu.png"
+    [ -f "$f" ] || fail "hicolor/$d/places has no start-here-kubuntu.png"
+done
+cmp -s "$root/usr/share/icons/hicolor/128x128/places/start-here-kubuntu.png" \
+    "$root/usr/share/icons/hicolor/128x128/places/start-here-kde.png" ||
+    fail "hicolor taskbar icon is not the same mark as the about icon"
+ok "the taskbar launcher name is the Kzhento mark, its SVG only as backup"
 
 # 3b. The re-pointed links draw the stock artwork, not the Kzhento PNG: they are
 #     a different icon (the Plasma launcher's), and silently branding them would

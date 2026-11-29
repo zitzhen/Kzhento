@@ -90,6 +90,13 @@ make_image() {
         printf '\211PNG\r\n\032\n' >"$root/usr/share/icons/hicolor/128x128/places/start-here-kde.png"
         printf '\211PNG\r\n\032\n' >"$root/usr/share/icons/breeze/places/64/start-here-kde.png"
         printf '<svg/>' >"$root/usr/share/icons/breeze/places/64/start-here-kde.svg.zhento-orig"
+        # The taskbar launcher name: its 16 px PNG is installed in Breeze, the
+        # stock SVG survives only as .zhento-orig, and the linked flexible-size
+        # copies are gone (hicolor/scalable is not a declared size directory, so
+        # a surviving link would keep the name resolvable to the old SVG).
+        mkdir -p "$root/usr/share/icons/breeze/places/16" "$root/usr/share/icons/hicolor/scalable/places"
+        printf '\211PNG\r\n\032\n' >"$root/usr/share/icons/breeze/places/16/start-here-kubuntu.png"
+        printf '<svg/>' >"$root/usr/share/icons/breeze/places/16/start-here-kubuntu.svg.zhento-orig"
         ln -s ../usr/share/plymouth/themes/minimal/minimal.plymouth \
             "$root/etc/alternatives/default.plymouth"
         # Wallpaper: the stock kpackages are gone, an installed one is the
@@ -120,6 +127,16 @@ make_image() {
         # artwork lives in the theme as an SVG.
         mkdir -p "$root/usr/share/icons/breeze/places/64"
         printf '<svg/>' >"$root/usr/share/icons/breeze/places/64/start-here-kde.svg"
+        # The stock taskbar artwork: an SVG (and its gzip copy) at 16 px in
+        # Breeze, plus the flexible-size linked copies the image's build step
+        # removes.
+        mkdir -p "$root/usr/share/icons/breeze/places/16" "$root/usr/share/icons/hicolor/scalable/places"
+        printf '<svg/>' >"$root/usr/share/icons/breeze/places/16/start-here-kubuntu.svg"
+        printf '<svg/>' >"$root/usr/share/icons/breeze/places/16/start-here-kubuntu.svgz"
+        ln -s ../../../breeze/places/16/start-here-kubuntu.svg \
+            "$root/usr/share/icons/hicolor/scalable/places/start-here-kubuntu.svg"
+        ln -s ../../../breeze/places/16/start-here-kubuntu.svgz \
+            "$root/usr/share/icons/hicolor/scalable/places/start-here-kubuntu.svgz"
         ln -s /usr/share/plymouth/themes/kubuntu-logo/kubuntu-logo.plymouth \
             "$root/etc/alternatives/default.plymouth"
         # A stock image still carries the Kubuntu wallpapers and draws them.
@@ -201,6 +218,9 @@ for expected in \
     "about page name is not K-Zhento" \
     "about page icon missing: no hicolor 128x128/places/start-here-kde.png" \
     "breeze still ships the stock start-here-kde.svg next to the Kzhento PNG" \
+    "taskbar icon missing: no breeze/places/16/start-here-kubuntu.png" \
+    "breeze/places/16 still ships the stock start-here-kubuntu SVG" \
+    "hicolor/scalable/places still links the stock start-here-kubuntu artwork" \
     "/etc/os-release LOGO=ubuntu-logo" \
     "root login shell is /bin/bash" \
     "/etc/default/useradd does not default to /bin/zsh" \

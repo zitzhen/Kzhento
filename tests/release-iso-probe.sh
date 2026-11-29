@@ -269,6 +269,34 @@ else
     stock "breeze has no start-here-kde at all"
 fi
 
+# The taskbar launcher (kickoff) is a separate icon name, start-here-kubuntu:
+# the Kubuntu default panel writes it, so the round Kubuntu emblem kept showing
+# there even after the About page was branded. Its stock artwork lives at
+# 16 px in Breeze; the kickoff button draws that size, so the 16 px PNG is what
+# resolves. The stock SVG is kept only as .zhento-orig, and the linked copies in
+# hicolor/scalable/places are gone (hicolor/scalable is not in the declared
+# directories, so a surviving link would keep the name resolvable to the old
+# SVG or dangle).
+if present usr/share/icons/breeze/places/16/start-here-kubuntu.png; then
+    branded "taskbar icon installed: breeze 16/start-here-kubuntu.png"
+else
+    stock "taskbar icon missing: no breeze/places/16/start-here-kubuntu.png"
+fi
+if present usr/share/icons/breeze/places/16/start-here-kubuntu.svg ||
+    present usr/share/icons/breeze/places/16/start-here-kubuntu.svgz; then
+    stock "breeze/places/16 still ships the stock start-here-kubuntu SVG"
+elif present usr/share/icons/breeze/places/16/start-here-kubuntu.svg.zhento-orig; then
+    branded "stock start-here-kubuntu.svg kept only as .zhento-orig"
+else
+    stock "breeze/places/16 has no start-here-kubuntu at all"
+fi
+if present usr/share/icons/hicolor/scalable/places/start-here-kubuntu.svg ||
+    present usr/share/icons/hicolor/scalable/places/start-here-kubuntu.svgz; then
+    stock "hicolor/scalable/places still links the stock start-here-kubuntu artwork"
+else
+    branded "hicolor/scalable/places carries no start-here-kubuntu link"
+fi
+
 osrel=$(image /etc/os-release || true)
 logo=$(printf '%s\n' "$osrel" | sed -n 's/^LOGO=//p')
 if [ "$logo" = "start-here-kde" ]; then
