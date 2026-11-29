@@ -26,8 +26,11 @@ fi
 
 # The shipped hostname file has no trailing newline; read the first line and validate it.
 name=$(sed -n '1p' hostname | tr -d '\r\n')
+# DNS label rules: letters, digits and hyphens, but a label may not begin or end
+# with a hyphen and may not contain two in a row ("my-host" is valid, "-host",
+# "host-" and "my--host" are not).
 case "$name" in
-'' | *[!A-Za-z0-9-]* | -* | *-*)
+'' | *[!A-Za-z0-9-]* | -* | *- | *--*)
     echo "Invalid hostname in hostname: $name" >&2
     exit 1
     ;;

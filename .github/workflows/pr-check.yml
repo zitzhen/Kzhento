@@ -101,6 +101,13 @@ jobs:
       - name: Login shell tests
         run: bash tests/terminal.test.sh
 
+      - name: Hostname tests
+        # These two payloads were committed without a caller, so the image kept
+        # the upstream hostname and an empty /etc/hosts while every isolated
+        # script test passed. The file asserts the build.sh wiring, not just
+        # the scripts.
+        run: bash tests/hostname.test.sh
+
       - name: Default wallpaper tests
         # The wallpaper steps only edit config files and remove kpackage
         # directories, so they run here rather than with the artwork tests.

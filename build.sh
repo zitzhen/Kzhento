@@ -110,6 +110,8 @@ preflight_checks() {
         edit-notification/edit-notification.sh \
         edit-notification/edit-welcome.sh edit-notification/plasma-welcome/01-Kzhento.qml \
         edit-wallpaper/set-default-wallpaper.sh edit-wallpaper/remove-kubuntu-wallpapers.sh \
+        edit-hostname/edit-hostname.sh edit-hostname/hostname \
+        edit-hosts/edit-hosts.sh edit-hosts/hosts \
         edit-os-release/edit-about-system.sh edit-os-release/kcm-about-distrorc; do
         if [ ! -f "$SELF_DIR/$d" ]; then
             warn "Branding input missing, its step will be skipped: $d"
@@ -338,6 +340,36 @@ apply_useradd_defaults() {
     log "Writing /etc/default/useradd (new accounts use zsh)"
     sh "$src" "$ROOT_DIR/etc/default/useradd" ||
         die "Failed to write /etc/default/useradd"
+}
+
+# ---------------------------------------------------------------------------
+# Hostname and /etc/hosts. The stock image ships "localhost.localdomain" as its
+# hostname and an *empty* /etc/hosts, so without these steps it boots but cannot
+# resolve its own name. Both run on the host against $ROOT_DIR, so nothing extra
+# is copied into the image.
+# ---------------------------------------------------------------------------
+apply_hostname() {
+    local src="$SELF_DIR/edit-hostname/edit-hostname.sh"
+
+    [ -f "$src" ] || {
+        warn "edit-hostname/edit-hostname.sh is missing, skipping /etc/hostname"
+        return 0
+    }
+
+    log "Writing /etc/hostname"
+    sh "$src" "$ROOT_DIR/etc/hostname" || die "Failed to write /etc/hostname"
+}
+
+apply_hosts() {
+    local src="$SELF_DIR/edit-hosts/edit-hosts.sh"
+
+    [ -f "$src" ] || {
+        warn "edit-hosts/edit-hosts.sh is missing, skipping /etc/hosts"
+        return 0
+    }
+
+    log "Writing /etc/hosts"
+    sh "$src" "$ROOT_DIR/etc/hosts" || die "Failed to write /etc/hosts"
 }
 
 # ---------------------------------------------------------------------------
@@ -884,6 +916,8 @@ patch_layer() {
     apply_wallpaper_default
     apply_wallpaper_removal
     apply_useradd_defaults
+    apply_hostname
+    apply_hosts
     apply_terminal
 
     log "Cleaning up build-time artifacts"
