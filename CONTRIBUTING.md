@@ -138,7 +138,7 @@ See [tests/README.md](tests/README.md) for details and safety notes.
 A full local build is an optional, higher-cost verification step:
 
 ```bash
-sudo ./build.sh --check
+sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh --check
 sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 ```
 

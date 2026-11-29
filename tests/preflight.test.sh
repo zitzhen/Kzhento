@@ -149,6 +149,23 @@ case "$out" in *'Base ISO not found'*) ;; *) fail "missing ISO diagnostic missin
 [ ! -s "$MOCK_LOG" ] || fail "apt/PPA was called on a failed preflight: $(cat "$MOCK_LOG")"
 ok "build.sh --check fails fast on a missing base ISO"
 
+# 6b. An unset BASE_ISO has no default: the build must ask for it explicitly
+# instead of failing on a maintainer-local path the user has never seen. The
+# message must name the variable and not trail off after "not found:".
+: >"$MOCK_LOG"
+set +e
+out=$(env -u BASE_ISO PATH="$MOCK_BIN:$PATH" \
+    OUT_DIR="$TMP/out4" WORK_DIR="$TMP/work4" \
+    bash "$REPO_DIR/build.sh" --check 2>&1)
+rc=$?
+set -e
+[ "$rc" -eq 1 ] || fail "build.sh --check with unset BASE_ISO exited $rc, expected 1"
+case "$out" in *'BASE_ISO is not set'*) ;; *) fail "unset ISO diagnostic missing: $out" ;; esac
+case "$out" in *'oliver/iso'*) fail "unset ISO diagnostic leaks the inherited maintainer path: $out" ;; esac
+case "$out" in *'Base ISO not found: '*) fail "unset ISO reported as a missing file instead of an unset variable: $out" ;; esac
+[ ! -s "$MOCK_LOG" ] || fail "apt/PPA was called when BASE_ISO was unset: $(cat "$MOCK_LOG")"
+ok "build.sh --check asks for BASE_ISO when it is unset and has no default"
+
 # 7. A version override must match the in-image branding before build starts.
 : >"$MOCK_LOG"
 set +e

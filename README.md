@@ -8,7 +8,7 @@ Kzhento is a customized Linux distribution based on **Kubuntu 26.04.1 LTS "Resol
 
 The whole image is assembled by shell scripts — the old dependency on Cubic has been removed. Everything from unpacking the official ISO and patching it inside a `chroot`, to repacking a bootable image, is reproducible from this repository.
 
-> **Note on the inherited code:** the scripts themselves have not been modified. Defaults and runtime strings inside them (`BASE_ISO`, `/etc/os-release`, GRUB menu) still refer to ZhenTo/Ubuntu. Pass your own Kubuntu ISO through `BASE_ISO` when building.
+> **Note on the inherited code:** the scripts themselves have not been modified. Runtime strings inside them (`/etc/os-release`, GRUB menu) still refer to ZhenTo/Ubuntu. `BASE_ISO` has no default: pass your own Kubuntu ISO when building.
 
 | | |
 |---|---|
@@ -117,7 +117,7 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 
 ```bash
 # 1. Read-only preflight: root, commands, base ISO, space, inputs, version consistency
-sudo ./build.sh --check
+sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh --check
 
 # 2. Build the ISO
 sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
@@ -125,7 +125,7 @@ sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 
 On success the ISO and its `.md5` file are produced under `out/` as `kzhento-<VERSION>-amd64.iso` and `kzhento-<VERSION>-amd64.md5`. Intermediate files under `work/` are removed unless `KEEP_WORK=1` is set.
 
-> **Note:** the default `BASE_ISO` points to the maintainer's local Ubuntu ISO path (inherited from ZhenTo). Always pass your own Kubuntu ISO via `BASE_ISO=...` or edit the default in `build.sh`.
+> **Note:** `BASE_ISO` has no default, so both commands need it. Without it the build stops at the start with a "BASE_ISO is not set" message rather than failing on some path you never chose.
 
 ### Build Modes
 
@@ -139,7 +139,7 @@ On success the ISO and its `.md5` file are produced under `out/` as `kzhento-<VE
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `BASE_ISO` | `/home/oliver/iso/ubuntu-26.04.1-desktop-amd64.iso` | Source Kubuntu desktop ISO (inherited default; override it) |
+| `BASE_ISO` | *(required, no default)* | Source Kubuntu desktop ISO; the build stops immediately if it is unset |
 | `VERSION` | `0.1.0` | Product version (embedded in the ISO name and `os-release`) |
 | `VOLID` | `Kzhento <VERSION> amd64` | ISO volume label (truncated to 32 characters) |
 | `WORK_DIR` | `<repo>/work` | Intermediate build directory |
