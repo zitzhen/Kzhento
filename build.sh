@@ -10,7 +10,7 @@
 #   sudo ./build.sh --check      Read-only preflight; exits before any apt/PPA changes
 #
 # Overridable environment variables:
-#   BASE_ISO       Base ISO (default /home/oliver/iso/ubuntu-26.04.1-desktop-amd64.iso)
+#   BASE_ISO       Base ISO (required; no default - pass your own Kubuntu ISO)
 #   VERSION        Version string (default 0.1.0)
 #   VOLID          Disc volume label (default "Kzhento <VERSION> amd64")
 #   WORK_DIR       Intermediate build directory (default <repo>/work, needs ~35G free)
@@ -31,7 +31,7 @@ set -euo pipefail
 SELF_DIR=$(cd "$(dirname "$0")" && pwd)
 SELF="$SELF_DIR/$(basename "$0")"
 
-BASE_ISO=${BASE_ISO:-/home/oliver/iso/ubuntu-26.04.1-desktop-amd64.iso}
+BASE_ISO=${BASE_ISO:-}
 VERSION=${VERSION:-0.1.0}
 VOLID=${VOLID:-"Kzhento ${VERSION} amd64"}
 WORK_DIR=${WORK_DIR:-"$SELF_DIR/work"}
@@ -67,6 +67,17 @@ if [ "${#VOLID}" -gt 32 ]; then
     VOLID=${VOLID:0:32}
 fi
 
+# BASE_ISO has no default on purpose: a default pointing at the maintainer's
+# machine would only fail later with a path the user has never seen. Both the
+# preflight and the build start with this check, and the empty case gets its own
+# message so it never reads "Base ISO not found: " with nothing after the colon.
+require_base_iso() {
+    [ -n "$BASE_ISO" ] ||
+        die "BASE_ISO is not set; pass the Kubuntu ISO, e.g.
+     sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso $0"
+    [ -f "$BASE_ISO" ] || die "Base ISO not found: $BASE_ISO"
+}
+
 # ---------------------------------------------------------------------------
 # Read-only preflight: safe to run before any apt/PPA or filesystem changes.
 # ---------------------------------------------------------------------------
@@ -75,7 +86,7 @@ preflight_checks() {
     for c in xorriso unsquashfs mksquashfs rsync dd awk; do
         command -v "$c" >/dev/null || die "Missing command: $c"
     done
-    [ -f "$BASE_ISO" ] || die "Base ISO not found: $BASE_ISO"
+    require_base_iso
 
     local space_dir="."
     if [ -d "$OUT_DIR" ]; then
@@ -966,7 +977,7 @@ main() {
     for c in xorriso unsquashfs mksquashfs rsync dd awk; do
         command -v "$c" >/dev/null || die "Missing command: $c"
     done
-    [ -f "$BASE_ISO" ] || die "Base ISO not found: $BASE_ISO"
+    require_base_iso
 
     mkdir -p "$OUT_DIR"
     rm -rf "$WORK_DIR"

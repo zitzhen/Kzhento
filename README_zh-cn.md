@@ -8,7 +8,7 @@ Kzhento 是一款基于 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 定制的 Lin
 
 整个镜像由 shell 脚本组装完成——旧的 Cubic 依赖已被移除。从解压官方 ISO、在 `chroot` 中打补丁，到重新打包成可启动镜像，一切都可以在本仓库中复现。
 
-> **关于源代码的说明：** 脚本本身未做任何修改。其中的默认值与运行时字符串（`BASE_ISO`、`/etc/os-release`、GRUB 菜单）仍沿用 ZhenTo/Ubuntu 的标识。构建时请通过 `BASE_ISO` 传入你自己的 Kubuntu ISO。
+> **关于源代码的说明：** 脚本本身未做任何修改。其中的运行时字符串（`/etc/os-release`、GRUB 菜单）仍沿用 ZhenTo/Ubuntu 的标识。`BASE_ISO` 没有默认值，构建时请传入你自己的 Kubuntu ISO。
 
 | | |
 |---|---|
@@ -111,7 +111,7 @@ Kzhento 是一款基于 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 定制的 Lin
 
 ```bash
 # 1. 只读预检：root、命令、基础 ISO、空间、输入文件、版本一致性
-sudo ./build.sh --check
+sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh --check
 
 # 2. 构建 ISO
 sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
@@ -119,7 +119,7 @@ sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 
 成功后会在 `out/` 下生成 `kzhento-<VERSION>-amd64.iso` 及其 `kzhento-<VERSION>-amd64.md5`。除非设置 `KEEP_WORK=1`，否则 `work/` 下的中间文件会被清除。
 
-> **注意：** `BASE_ISO` 默认值指向维护者本机的 Ubuntu ISO 路径（继承自 ZhenTo）。请务必通过 `BASE_ISO=...` 传入你自己的 Kubuntu ISO，或修改 `build.sh` 中的默认值。
+> **注意：** `BASE_ISO` 没有默认值，上面两条命令都必须显式提供。缺少时构建会在开始时直接停下并提示 `BASE_ISO is not set`，而不是报一个你从未见过的路径。
 
 ### 构建模式
 
@@ -133,7 +133,7 @@ sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 
 | 变量 | 默认值 | 用途 |
 |---|---|---|
-| `BASE_ISO` | `/home/oliver/iso/ubuntu-26.04.1-desktop-amd64.iso` | 源 Kubuntu 桌面 ISO（继承的默认值；请覆盖） |
+| `BASE_ISO` | *（必填，无默认值）* | 源 Kubuntu 桌面 ISO；未设置时构建立即停止 |
 | `VERSION` | `0.1.0` | 产品版本（写入 ISO 名称和 `os-release`） |
 | `VOLID` | `Kzhento <VERSION> amd64` | ISO 卷标（截断为 32 个字符） |
 | `WORK_DIR` | `<repo>/work` | 中间构建目录 |

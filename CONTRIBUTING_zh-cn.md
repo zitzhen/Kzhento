@@ -138,7 +138,7 @@ bash tests/preflight.test.sh
 本地完整构建是可选的高成本验证步骤：
 
 ```bash
-sudo ./build.sh --check
+sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh --check
 sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 ```
 
