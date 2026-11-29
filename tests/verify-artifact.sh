@@ -216,6 +216,24 @@ cmp -s "$TMP/skel.zshrc" "$REPO_DIR/edit-etc-default-useradd/.zshrc" ||
     die "/etc/skel/.zshrc in ISO differs from edit-etc-default-useradd/.zshrc"
 ok "in-image /etc/skel/.zshrc matches the repository payload"
 
+# 8b. Hostname and hosts. The stock image ships an empty /etc/hosts and
+#     /etc/hostname holding "localhost.localdomain", so "the file exists" is
+#     not the check: both have to match the repository payloads, or the steps
+#     did not run.
+unsquashfs -cat "$TMP/$layer" /etc/hostname >"$TMP/hostname" 2>/dev/null ||
+    die "Missing in image: /etc/hostname"
+[ "$(sed -n '1p' "$TMP/hostname" | tr -d '\r\n')" = "kzhento" ] ||
+    die "/etc/hostname in the ISO is '$(cat "$TMP/hostname")', not kzhento"
+ok "/etc/hostname names kzhento"
+
+unsquashfs -cat "$TMP/$layer" /etc/hosts >"$TMP/hosts" 2>/dev/null ||
+    die "Missing in image: /etc/hosts"
+cmp -s "$TMP/hosts" "$REPO_DIR/edit-hosts/hosts" ||
+    die "/etc/hosts in the ISO differs from edit-hosts/hosts"
+grep -qx '127.0.1.1 kzhento' "$TMP/hosts" ||
+    die "/etc/hosts has no '127.0.1.1 kzhento' entry"
+ok "in-image /etc/hosts matches the repository payload"
+
 # 9. Branding surfaces that are not files under /etc: the boot splash, the
 #    distro wordmark, the Welcome Center catalogues and the About page.
 #

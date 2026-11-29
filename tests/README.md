@@ -9,6 +9,7 @@
 | 工作流版本解析 | `resolve-meta.test.sh` | `bash tests/resolve-meta.test.sh` | bash；无 root、无网络（纯环境变量输入） | 是 |
 | 下载重试 | `zhento-fetch.test.sh` | `bash tests/zhento-fetch.test.sh` | bash；无 root、无网络（curl 被桩替换） | 是 |
 | 登录终端 | `terminal.test.sh` | `bash tests/terminal.test.sh` | bash、python3；无 root、无网络（`id` 被 mock，目标均为临时目录） | 是 |
+| 主机名与 hosts | `hostname.test.sh` | `bash tests/hostname.test.sh` | bash；无 root、无网络（`id` 被 mock，目标均为临时目录） | 是 |
 | 素材渲染 | `render.test.sh` | `bash tests/render.test.sh` | bash、Python 3 + Pillow、`logo/kzhento_transparent.png`（缺失则跳过）；无 root、无网络 | 是 |
 | 发行版图标安装 | `edit-icons.test.sh` | `bash tests/edit-icons.test.sh` | bash、Python 3 + Pillow、`logo/kzhento_transparent.png`（缺失则跳过）；无 root、无网络（`id` 被 mock，目标均为临时目录） | 是 |
 | 欢迎中心首页 | `edit-welcome.test.sh` | `bash tests/edit-welcome.test.sh` | bash、Python 3 + Pillow、`logo/kzhento_transparent.png`（缺失则跳过）、`qmllint`（缺失则跳过该项）；无 root、无网络 | 是 |
@@ -30,6 +31,7 @@ bash tests/preflight.test.sh
 bash tests/resolve-meta.test.sh
 bash tests/zhento-fetch.test.sh
 bash tests/terminal.test.sh
+bash tests/hostname.test.sh
 bash tests/plymouth-payload.test.sh
 bash tests/casper-boot-sync.test.sh
 bash tests/release-iso-probe.test.sh
@@ -47,6 +49,7 @@ bash tests/edit-wallpaper.test.sh
 ## 安全约定
 
 - `preflight.test.sh` 用临时 fake bin 拦截 `apt-get`、`add-apt-repository`、`curl`、`snap`、`gh`，并 mock `id`/`df`/`cp`；不会真的装包、联网或改系统。
+- `hostname.test.sh` 守护 `build.sh` 真的调用了 `edit-hostname/` 与 `edit-hosts/` 这两步：这两个载荷当初是先提交、没有调用方的，镜像于是继续沿用上游的 `localhost.localdomain` 与**空** `/etc/hosts`，而所有只测脚本本身的用例都会照样通过。因此它用 `awk` 从 `build.sh` 里原样抽出 `apply_hostname()` / `apply_hosts()` / `patch_layer()`，断言调用发生在 `patch_layer()` 内、目标是 `$ROOT_DIR/etc/{hostname,hosts}`，再拿一个伪造的镜像根目录真跑一遍。脚本层面则覆盖：非 root 拒绝写入、DNS 标签校验（`my-host` 合法，`-host`/`host-`/`my--host` 非法）、载荷缺失或为空时不覆盖目标。`edit-hostname.sh` 与 `edit-hosts.sh` 无参数运行会改写宿主机，测试始终传临时目标路径。
 - 绝不要无参数运行 `edit-grub/replace-grub.sh`（会覆盖 `/boot/grub/grub.cfg`）或 `edit-os-release/edit.sh`（会无备份覆盖 `/etc/os-release`）。测试里只走非 root 快速失败路径，或给 `replace-grub.sh` 显式传临时目标文件。
 - `edit-terminal/edit-terminal.sh` 无参数运行会改写真实 `/etc/passwd`，所以 `terminal.test.sh` 始终传一个伪造的根目录（内含 `bin/zsh` 与 `etc/passwd`），从不触碰宿主机。改动 `edit-terminal.sh` 的写入步骤或诊断文案时，测试会用 `python3` 生成一份副本并替换掉对应语句，用来验证“写入没落地就不会报成功”，因此该测试需要 `python3`。`edit-etc-default-useradd/edit-etc-default-useradd.sh` 则只对临时目标路径运行。
 - `render.test.sh` 只读 `LOGO_DIR`（默认 `logo/`）里的缓存图，输出全部写进 `mktemp -d`；它还会断言渲染前后源图 sha256 不变，防止渲染器改写输入。logo 本身**不入库**（由 `edit-logo.sh` 构建时下载），因此干净检出里没有它，此时该测试以「跳过」退出 0；CI 会先用 `edit-logo.sh` 里锁定的同一 commit 取图并校验 sha256，再跑测试，确保渲染器确实被测到。`verify-artifact.sh` 只从 ISO 提取少量小文件，不展开 6.5G 根文件系统；ISO 自带 `md5sum.txt` 只抽查关键文件，不做全量校验。
@@ -59,7 +62,7 @@ bash tests/edit-wallpaper.test.sh
 
 ## CI 接线
 
-- `.github/workflows/pr-check.yml`：lint job 内增加单测（含 `workflow-split.test.js`）与版本一致性；`preflight` job 内先跑 `preflight.test.sh` 与 `resolve-meta.test.sh`，再跑 `terminal.test.sh`、`plymouth-payload.test.sh`、`casper-boot-sync.test.sh`、`release-iso-probe.test.sh`、`welcome-pages.test.sh`、`render.test.sh`、`edit-icons.test.sh` 与 `edit-welcome.test.sh`。
+- `.github/workflows/pr-check.yml`：lint job 内增加单测（含 `workflow-split.test.js`）与版本一致性；`preflight` job 内先跑 `preflight.test.sh` 与 `resolve-meta.test.sh`，再跑 `terminal.test.sh`、`hostname.test.sh`、`plymouth-payload.test.sh`、`casper-boot-sync.test.sh`、`release-iso-probe.test.sh`、`welcome-pages.test.sh`、`render.test.sh`、`edit-icons.test.sh` 与 `edit-welcome.test.sh`。
 - `.github/workflows/build-iso.yml`：两个 job，`build` 与 `release`。`build` 在 `./build.sh --check` 之后跑构建，生成 sha256 并把 ISO 与校验文件作为 workflow artifact 上传（`compression-level: 0`，ISO 本身已压缩）；`release` 下载该 artifact，先跑 `verify-artifact.sh` 再拆分上传并创建草稿 Release。拆开的目的是让尾部失败（上传报错、草稿已存在、验收断言需要复核）能用「Re-run failed jobs」只重跑 `release`，耗时以分钟计而不是重跑整次构建，同时调试时 ISO 仍在 artifact 里。artifact 保留 7 天，因此发布必须在 7 天内完成或重跑。
 - `.github/workflows/build-iso.yml` 的两个 job 各自调用 `scripts/resolve-meta.sh` 解析版本、tag 与 base ISO 缓存 key，**不从 `needs.*.outputs` 取值**：重跑失败的 job 时，上游已成功的 job 不会把 outputs 注入进来，取 `needs` 会拿到空版本并产出 `kzhento--amd64.iso`。`workflow-split.test.js` 断言工作流里不存在 `needs.*.outputs` 引用，`resolve-meta.test.sh` 断言相同输入（URL + sha256）在 tag 与手动触发两条路径上得到同一个缓存 key。
 - `.github/workflows/vm-smoke.yml`：仅手动或 `v*` tag 触发，独立 job 且 `continue-on-error: true`。GitHub 托管 runner 无 `/dev/kvm`，TCG 软件模拟很慢；需要稳定结果时应迁到带 KVM 的自托管 runner。

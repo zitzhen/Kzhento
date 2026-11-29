@@ -185,7 +185,7 @@ esac
 # ---------------------------------------------------------------------------
 # The other branded surfaces, each written by its own build step.
 # ---------------------------------------------------------------------------
-printf '== wordmark, welcome center, about page, login shell\n'
+printf '== wordmark, welcome center, about page, login shell, hostname\n'
 
 if present usr/share/pixmaps/ubuntu-logo-text-dark.png.zhento-orig; then
     branded "/usr/share/pixmaps wordmark replaced (upstream kept as .zhento-orig)"
@@ -316,6 +316,22 @@ if image /etc/default/useradd | grep -qx 'SHELL=/bin/zsh'; then
     branded "/etc/default/useradd gives new accounts /bin/zsh"
 else
     stock "/etc/default/useradd does not default to /bin/zsh"
+fi
+
+# The stock image ships "localhost.localdomain" as its hostname and an empty
+# /etc/hosts, so both are reported: a hosts file with no 127.0.1.1 entry is a
+# live system whose sudo cannot resolve its own name.
+image_hostname=$(image /etc/hostname 2>/dev/null | sed -n '1p' | tr -d '\r' || true)
+if [ "$image_hostname" = "kzhento" ]; then
+    branded "/etc/hostname is kzhento"
+else
+    stock "/etc/hostname is ${image_hostname:-<empty>} (expected kzhento)"
+fi
+
+if image /etc/hosts 2>/dev/null | grep -qx '127.0.1.1 kzhento'; then
+    branded "/etc/hosts maps 127.0.1.1 to kzhento"
+else
+    stock "/etc/hosts has no '127.0.1.1 kzhento' entry"
 fi
 
 # ---------------------------------------------------------------------------

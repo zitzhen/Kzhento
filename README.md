@@ -88,6 +88,12 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 │   ├── edit-etc-default-useradd.sh # Write SHELL=/bin/zsh into /etc/default/useradd (new accounts)
 │   ├── useradd               # Kzhento /etc/default/useradd
 │   └── .zshrc                # Kzhento ~/.zshrc with the Starship prompt
+├── edit-hostname/
+│   ├── edit-hostname.sh      # Validate a hostname and write /etc/hostname
+│   └── hostname              # Kzhento /etc/hostname
+├── edit-hosts/
+│   ├── edit-hosts.sh         # Install /etc/hosts (refuses an empty payload)
+│   └── hosts                 # Kzhento /etc/hosts (localhost + 127.0.1.1 kzhento)
 ├── install-app/
 │   ├── ppa.list              # Extra PPAs to enable during the build
 │   ├── curl.sh, git.sh, zsh.sh, patchsplit.sh
@@ -158,7 +164,7 @@ Both scripts also run against a real system or an unpacked root: `sudo ./edit-te
 
 ### Branding
 
-Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.sh` runs inside the unpacked layer:
+Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.sh` runs inside the unpacked layer. Two more steps set the image's identity rather than its artwork, and run the same way:
 
 | Surface | Controlled by | Step |
 |---|---|---|
@@ -170,6 +176,8 @@ Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.
 | Welcome Center first page | `plasma-welcome/extra-pages/01-Kubuntu.qml` (backup and wordmark under `extra-pages/kzhento/`) | `edit-notification/edit-welcome.sh` |
 | "About this System" page | `/etc/xdg/kcm-about-distrorc` | `edit-os-release/edit-about-system.sh` |
 | Taskbar launcher (Kickoff) button | the `start-here-kubuntu` icon | `edit-logo.sh/edit-icons.sh` |
+| Host name | `/etc/hostname` | `edit-hostname/edit-hostname.sh` |
+| Local host resolution | `/etc/hosts` (`127.0.1.1`) | `edit-hosts/edit-hosts.sh` |
 
 The splash artwork is generated from the logo rather than shipped as a static file, so it stays in sync with the brand: `edit-plymouth/render.py` produces a white-on-transparent watermark (the full logo, at the bottom of the boot screen), a 48×48 spinner frame and a 512×512 icon master, the last two cut from the same ringed "Kz", plus a 1024×309 wordmark for the Welcome Center page. The spinner and the watermark are recoloured for the black boot screen (charcoal ink to white, blue accents kept); the icon master and the wordmark keep the logo's own colours, because they are drawn on the light desktop. `tests/render.test.sh` checks all four.
 
@@ -192,6 +200,8 @@ Details worth knowing when changing this:
 - The default wallpaper is not one setting. `edit-wallpaper/set-default-wallpaper.sh` rewrites all three places Plasma reads it from: the look-and-feel `[Wallpaper] Image=` entry, the layout script that writes the new account's `appletsrc` (Kubuntu's themes hard-code the Kubuntu edition there, with a day/night marker), and the lock screen's `[Greeter][Wallpaper]` section. Only entries naming a stock Kubuntu wallpaper or the chosen one are touched, so Breeze's own `Next` default stays. `remove-kubuntu-wallpapers.sh` then deletes the three `kubuntu-wallpapers` kpackages and installs a dpkg **path filter** (`/etc/dpkg/dpkg.cfg.d/zhento-wallpapers`) — deleting the directories alone would let the next `kubuntu-wallpapers` upgrade or reinstall unpack them again, and the package cannot be purged because `kubuntu-settings-desktop` depends on it. `WALLPAPER=<name>` picks a different installed kpackage.
 
 Each step is skipped with a warning, not a failure, when its inputs are absent — so an image without KDE still builds.
+
+The hostname steps are the exception to "branding is cosmetic", and that is why they have their own test. The stock image ships `/etc/hostname` as `localhost.localdomain` and an **empty** `/etc/hosts`, so a build that never runs these two steps still boots — it just cannot resolve its own name: `sudo` is slow or complains, and the login prompt shows the upstream host name. `edit-hostname.sh` validates the payload against DNS label rules before writing it (`kzhento` today; `my-host` is accepted, `-host`, `host-` and `my--host` are not) and writes a single trailing newline. `edit-hosts.sh` refuses an empty payload, since overwriting with one would leave the target without its `localhost` entries. `tests/hostname.test.sh` pins both, and — the part that matters — asserts that `patch_layer()` in `build.sh` actually calls the two steps against `$ROOT_DIR`; the payloads were committed once without a caller, and an isolated script test would have passed the whole time.
 
 ## Using the ISO
 

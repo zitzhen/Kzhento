@@ -18,6 +18,8 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
+HOSTNAME_PAYLOAD="$REPO_DIR/edit-hostname/hostname"
+PAYLOAD_NAME=$(sed -n '1p' "$HOSTNAME_PAYLOAD" | tr -d '\r\n')
 PROBE="$REPO_DIR/tests/release-iso-probe.sh"
 
 for c in mksquashfs cpio gzip unsquashfs awk sed grep; do
@@ -59,6 +61,17 @@ make_image() {
         >"$root/etc/passwd"
     printf 'SHELL=%s\n' "$([ "$kind" = branded ] && echo /bin/zsh || echo /bin/sh)" \
         >"$root/etc/default/useradd"
+    # The stock image names "localhost.localdomain" and ships an empty
+    # /etc/hosts; the branded one has both steps' output. The name is read from
+    # the repository payload rather than hard-coded, so renaming the host does
+    # not silently desynchronise the fixture from the probe's expectation.
+    if [ "$kind" = branded ]; then
+        cp "$HOSTNAME_PAYLOAD" "$root/etc/hostname"
+        cp "$REPO_DIR/edit-hosts/hosts" "$root/etc/hosts"
+    else
+        printf 'localhost.localdomain\n' >"$root/etc/hostname"
+        : >"$root/etc/hosts"
+    fi
 
     if [ "$kind" = branded ]; then
         mkdir -p "$root/usr/share/plymouth/themes/minimal"
@@ -224,6 +237,8 @@ for expected in \
     "/etc/os-release LOGO=ubuntu-logo" \
     "root login shell is /bin/bash" \
     "/etc/default/useradd does not default to /bin/zsh" \
+    "/etc/hostname is localhost.localdomain (expected $PAYLOAD_NAME)" \
+    "/etc/hosts has no '127.0.1.1 $PAYLOAD_NAME' entry" \
     "the stock Kubuntu wallpaper is still installed" \
     "no dpkg path filter for the removed wallpapers" \
     "the default wallpaper is the removed stock one: Kubuntu" \
