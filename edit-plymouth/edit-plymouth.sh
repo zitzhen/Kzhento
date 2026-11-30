@@ -18,9 +18,9 @@
 #   2. overwrites the spinner frames and the watermark symlink in that theme,
 #      so the stock theme names keep working ("spinner" stays valid)
 #   3. installs a Kzhento theme of its own as /usr/share/plymouth/themes/minimal
-#      (the two-step module draws animation-*.png and watermark.png from its
-#      ImageDir; the stock throbber frames are not carried over, they belong to
-#      the "spinner" script) and selects it; the selection is applied by
+#      (the two-step module draws the breathing animation-NNNN.png frames and
+#      watermark.png from its ImageDir; the stock throbber and animation frames
+#      are not carried over, they belong to the "spinner" script) and selects it; the selection is applied by
 #      ../select-theme.sh, which also rebuilds the initramfs (the theme is
 #      copied into it at build time)
 #
@@ -127,20 +127,25 @@ rm -rf "$THEME_DIR"
 install -d -m 0755 "$THEME_DIR"
 install -m 0644 "$THEME_FILE" "$THEME_DIR/minimal.plymouth"
 install -m 0644 "$WORK/watermark.png" "$THEME_DIR/watermark.png"
-# The two-step module reads its assets from ImageDir; carry over the ones the
-# stock theme keeps next to its frames (password prompt, keyboard, etc.).
-#
+# The breathing pulse: one animation-NNNN.png per frame of the cycle. The first
+# frame is the dimmest ink and the one the theme file names as AnimationFile;
+# two-step plays the sequence in order and loops it, which is what makes the
+# mark flash the way the Kubuntu logo theme does.
+for frame in "$WORK"/animation-*.png; do
+    install -m 0644 "$frame" "$THEME_DIR/${frame##*/}"
+done
 # The frames are not carried over: throbber-*.png belongs to the stock theme's
-# own script, and two-step draws animation-*.png instead. One copy of the mark
-# is enough, because the icon does not turn; the stock frames only encoded the
-# rotation.
+# own script, and the stock animation-*.png frames are the rotation frames of
+# that script's spinner - two-step would play them instead of the pulse and
+# make the mark spin rather than breathe. Both stay out; the pulse frames
+# installed above are the theme's whole animation. One copy of the mark is
+# enough for the rest, because the icon does not turn.
 for asset in "$SPINNER"/*; do
     case "${asset##*/}" in
-    throbber-*.png | watermark.png | spinner.plymouth) continue ;;
+    throbber-*.png | animation-*.png | watermark.png | spinner.plymouth) continue ;;
     *.png | *.svg) install -m 0644 "$asset" "$THEME_DIR/${asset##*/}" ;;
     esac
 done
-install -m 0644 "$WORK/throbber.png" "$THEME_DIR/animation-0001.png"
 
 # ---------------------------------------------------------------------------
 # 3. Select the theme. update-alternatives keeps /etc/alternatives consistent;
