@@ -9,6 +9,11 @@
 #                         "minimal" theme and of the stock spinner theme
 #   <out>/throbber.png    the ringed "Kz" mark only, square, used as the spinner
 #                         frame in every throbber-*.png
+#   <out>/animation-NNNN.png  the same mark as a breathing pulse: FRAME_COUNT
+#                         frames whose alpha follows one sine period, the way
+#                         Kubuntu's logo theme flashes its throbber. The frames
+#                         are the boot animation of the "minimal" theme, drawn
+#                         by two-step from AnimationFile=animation-0001.png.
 #   <out>/mark.png        the same ringed "Kz" mark, square and in the logo's own
 #                         colours, the master the desktop icons are scaled from
 #                         (edit-logo.sh/edit-icons.sh installs it as
@@ -37,6 +42,17 @@ WATERMARK_WIDTH = 512
 # HiDPI screen without being bigger than the page's header band.
 LOGO_WIDTH = 1024
 THROBBER_SIZE = 48
+# The breathing pulse. The Kubuntu logo theme ships 32 throbber frames whose
+# total ink rises 439 -> 1565 and falls back -> 439: one sine period per cycle,
+# bottoming out near 28% of the peak. Two-step plays the animation-NN.png
+# sequence in a loop, so the mark brightens and dims smoothly instead of
+# sitting still. FRAME_COUNT frames at the module's built-in rate (roughly 20
+# frames per second) give one breath every ~1.6 s, which matches the flash of
+# the Kubuntu boot screen.
+FRAME_COUNT = 32
+# Alpha of the dimmest frame, as a share of the brightest. The Kubuntu frames
+# measure ~28%; lower would flicker, higher would stop reading as a pulse.
+PULSE_MIN = 0.28
 # The desktop icon master: large enough for the biggest size the icon themes
 # ask for, and a power of two so every smaller size is a clean downscale.
 ICON_SIZE = 512
@@ -264,6 +280,30 @@ def ringed_mark(mask, image, bbox):
     return square
 
 
+def pulse_frames(ringed, size):
+    """One breathing cycle of the mark, as animation-0001..00NNNN.png.
+
+    Frame n takes the full-brightness mark and scales its alpha by
+    PULSE_MIN + (1 - PULSE_MIN) * (1 + sin(2*pi*n / FRAME_COUNT)) / 2, so the
+    sequence runs dim -> bright -> dim over exactly one period and two-step can
+    loop it without a visible seam. The colour channels are left alone: only
+    the alpha breathes, the way the Kubuntu frames do.
+    """
+    import math
+
+    base = fit(ringed, size)
+    frames = []
+    for n in range(FRAME_COUNT):
+        t = (1 + math.sin(2 * math.pi * n / FRAME_COUNT)) / 2
+        scale = PULSE_MIN + (1 - PULSE_MIN) * t
+        frame = base.copy()
+        r, g, b, a = frame.split()
+        a = a.point(lambda v: round(v * scale))
+        frame.putalpha(a)
+        frames.append((n, frame))
+    return frames
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit("usage: render.py <logo dir> <output dir>")
@@ -294,6 +334,11 @@ def main():
     # they keep the logo's own blue.
     ringed = ringed_mark(mask, coloured, bbox)
     fit(ringed, THROBBER_SIZE).save(out_dir / "throbber.png")
+    # The breathing pulse of the boot animation. The first frame is the dimmest
+    # ink of the cycle and is what the theme file names as AnimationFile; the
+    # rest follow and two-step plays them in order, looping back to 0001.
+    for n, frame in pulse_frames(ringed, THROBBER_SIZE):
+        frame.save(out_dir / f"animation-{n + 1:04d}.png")
     brand = ringed_mark(mask, repaint(mask, original), bbox)
     fit(brand, ICON_SIZE).save(out_dir / "mark.png")
 

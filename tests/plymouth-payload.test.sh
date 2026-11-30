@@ -81,7 +81,11 @@ grep -qF "\"\$THEME_DIR/$watermark\"" "$INSTALL_SCRIPT" ||
 ok "theme watermark $watermark is installed"
 
 # The animation: two-step draws animation-NN.png from AnimationDir, so whatever
-# the theme names as its animation is the frame the build has to provide.
+# the theme names as its animation is the frame the build has to provide. The
+# breathing pulse ships the whole sequence, so the installer must install every
+# frame render.py writes, and the stock "spinner" theme's own animation-*.png
+# frames (its rotation) must not be carried into ImageDir, or two-step would
+# play them instead of the pulse.
 animation=$(ini "$module" AnimationFile animation-0001.png)
 animation_dir=$(ini "$module" AnimationDir "$image_dir")
 [ "$animation_dir" = "$image_dir" ] ||
@@ -92,9 +96,12 @@ case "$frame" in
 animation-*.png) ;;
 *) fail "AnimationFile is '$animation', expected an animation-NN.png frame" ;;
 esac
-grep -qF "\"\$THEME_DIR/$frame\"" "$INSTALL_SCRIPT" ||
-    fail "theme draws $frame but edit-plymouth.sh never installs it"
-ok "theme animation $frame is installed"
+grep -qF 'for frame in "$WORK"/animation-*.png' "$INSTALL_SCRIPT" ||
+    fail "installer does not install the breathing animation-*.png frames into ImageDir"
+copied=$(sed -n '/^for asset in /,/^done$/p' "$INSTALL_SCRIPT")
+grep -q 'animation-\*\.png' <<<"$copied" ||
+    fail "installer does not skip the stock spinner animation-*.png frames when copying ImageDir assets"
+ok "theme animation $frame is installed, and only the pulse frames"
 
 # The stock frames are the "spinner" theme's own script assets. The installer
 # must not copy them in, and nothing in the payload may reference them, or the
