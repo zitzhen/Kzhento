@@ -48,6 +48,7 @@ Kzhento 是一款基於 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 客製化的 
 - **任務列啟動器（Kickoff）** —— Kubuntu 面板寫入的是另一個圖示名 `start-here-kubuntu`（`org.kubuntu.desktop.defaultPanel` 寫入 kickoff 組態，kubuntu-settings 每次登入再次強調），因此換掉 About 頁之後任務列按鈕仍畫著圓形 Kubuntu 徽標。同一次 `edit-icons.sh` 執行也會以該名稱安裝 Kzhento PNG，把原 SVG 留為 `.zhento-orig` 並刪除跨主題連結，避免 scalable 的 fallback 繼續解析到舊徽標。
 - **預設頭像** —— 頭像不是一項設定，而是每個新帳號都會繼承的公用檔案：accountsservice 的使用者範本寫著 `Icon=${HOME}/.face`，所以 `/etc/skel/.face` 就是 live 使用者與 Calamares 安裝帳號的頭像；內建 Kubuntu 的那份檔案與 `/usr/share/plasma/avatars/kubuntu-bug.png`（圓形藍色齒輪）是**同一張圖**（PNG 重新編碼過，並非逐位元組相同）。`edit-avatar/edit-avatar.sh` 把三處換成 Kzhento 標記：`/etc/skel/.face`（512×512）、各 SDDM 主題的 `faces/.face.icon`，以及相冊新條目 `/usr/share/plasma/avatars/kzhento.png`（使用者 KCM 是遞迴掃描 `plasma/avatars` 下的 `*.png`/`*.jpg` 來填相冊）。`kubuntu-bug.png` 會被**刪除**並以 `/etc/dpkg/dpkg.cfg.d/` 的 dpkg 路徑過濾器阻止其被解包回來；過濾器只點名這一個檔案，因為同目錄的 Konqi 頭像與 `photos/` 相冊是 KDE 素材。
 - **預設桌布** —— 移除內建的 Kubuntu 桌布（`Kubuntu`、`Kubuntu Black`、`Kubuntu Light`），並把映像內既有的 `Patak`（Áron Kovács，寒溪，來自 `plasma-workspace-wallpapers`）設為預設：同時改寫 look-and-feel 的 `defaults`、佈局指令碼與鎖定畫面設定。映像內另會安裝 `/etc/dpkg/dpkg.cfg.d/` 下的 dpkg 路徑過濾器，日後升級或重新安裝 `kubuntu-wallpapers` 也不會把這些 Kubuntu 桌布解包回來。
+- **移除內建的 Kubuntu 桌面捷徑** —— 新裝的 Kubuntu 桌面會畫兩個網頁捷徑（「Kubuntu Website」「HOW-TO Guides」），來自 `/etc/skel/Desktop` 裡指向 `/usr/share/applications` 的符號連結，兩邊都屬於 `kubuntu-settings-desktop`。因為它們是指向應用程式選單的連結，只刪桌面那兩份會留下兩個點開什麼都沒有的選單項目，*同時*使用者還能把它們再拖回桌面，所以 `edit-desktop-links/remove-kubuntu-desktop-links.sh` 連選單項目一起刪。同一個套件還帶著 `/usr/bin/kubuntu-restore-desktop-links` 及其選單項目，它唯一的工作就是把這兩個連結複製回目前使用者的桌面；連結刪掉之後它會用自己的前置檢查報錯並結束（退出碼 1），留著就是一個只會失敗的功能，因此一併移除。`/etc/dpkg/dpkg.cfg.d/zhento-desktop-links` 把這六個路徑擋在後續解包之外，而且點的是**個別檔案**而不是那兩個目錄：`/etc/skel/Desktop` 與 `/usr/share/applications` 裡還有映像要保留的其他項目。`/etc/passwd` 裡每個有家目錄的帳號也會被清理——正常情況是空操作，因為內建映像裡並沒有一般帳號——但只刪符號連結：同名的一般檔案是使用者自己放的啟動器。
 - **僅 UEFI 映像** —— 附加單一 EFI 系統分割區至 ISO，並使用 `xorriso` 產生開機項目。
 - **預裝開發工具** —— `curl`、`git`、`zsh` 與 [patchsplit](https://github.com/zitzhen/patchsplit)（來自 `ppa:zitzhen/patchsplit` PPA）。
 - **所有帳號使用 zsh** —— 既有帳號切換為 `/bin/zsh` 並安裝啟用 Starship 的 `.zshrc`，`/etc/default/useradd` 讓新建帳號使用相同 shell。
@@ -83,6 +84,8 @@ Kzhento 是一款基於 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 客製化的 
 ├── edit-wallpaper/
 │   ├── set-default-wallpaper.sh     # 將映像內的桌布 kpackage 設為預設（look-and-feel、佈局、鎖定畫面）
 │   └── remove-kubuntu-wallpapers.sh # 移除內建的 Kubuntu 桌布，並以 dpkg 路徑過濾器阻止其被解包回來
+├── edit-desktop-links/
+│   └── remove-kubuntu-desktop-links.sh # 移除內建的兩個 Kubuntu 桌面捷徑、對應選單項目與還原工具
 ├── edit-etc-default-useradd/
 │   ├── edit-etc-default-useradd.sh # 將 SHELL=/bin/zsh 寫入 /etc/default/useradd（新建帳號）
 │   ├── useradd               # Kzhento 的 /etc/default/useradd
@@ -195,6 +198,7 @@ Windows 使用者可使用 `scripts\download-release.ps1`（PowerShell）或 `sc
 | 預檢（mock） | `bash tests/preflight.test.sh` | bash；無需 root、無需網路 | 是 |
 | 登入終端 | `bash tests/terminal.test.sh` | bash；無需 root、無需網路 | 是 |
 | 預設桌布與移除桌布 | `bash tests/edit-wallpaper.test.sh` | bash；無需 root、無需網路（`id` 被 mock，目標為臨時目錄） | 是 |
+| 桌面捷徑移除 | `bash tests/desktop-links.test.sh` | bash；無需 root、無需網路（`id` 被 mock，目標為臨時目錄） | 是 |
 | 產物驗證 | `bash tests/verify-artifact.sh <iso> <version>` | `xorriso`、`unsquashfs`、`md5sum`、`sha256sum` | 否（在 build job 內阻斷建置） |
 | VM 開機煙霧測試 | `bash tests/vm-smoke.sh <iso> [逾時秒數]` | `qemu-system-x86_64`、OVMF | 否（僅供參考） |
 
@@ -206,6 +210,7 @@ bash tests/check-version-consistency.sh
 bash tests/preflight.test.sh
 bash tests/terminal.test.sh
 bash tests/edit-wallpaper.test.sh
+bash tests/desktop-links.test.sh
 ```
 
 詳情與安全注意事項請見 [tests/README.md](tests/README.md)。

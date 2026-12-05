@@ -430,6 +430,51 @@ Kubuntu | KubuntuBlack | KubuntuLight)
 esac
 
 # ---------------------------------------------------------------------------
+# Desktop shortcuts: a stock Kubuntu draws two web links on a fresh desktop,
+# from symlinks in /etc/skel/Desktop. Every account created after the build
+# copies that directory, so a survivor is an icon on the desktop of the live
+# session and of the installed system - and because the links point at their
+# application-menu entries, "removed" has to mean the launchers, the menu
+# entries, and the tool that recreates the symlinks (which fails its own
+# precondition once they are gone).
+# ---------------------------------------------------------------------------
+printf '== desktop shortcuts\n'
+
+# The skel entries are symlinks with absolute targets, and "unsquashfs -cat"
+# fails to resolve those, so presence is read from the listing instead: `entry`
+# prints the mode and the name, whatever the entry is.
+links=0
+entries=0
+for n in org.kfocus.web.howtos.desktop org.kubuntu.web.home.desktop; do
+    if [ -n "$(entry "etc/skel/Desktop/$n")" ]; then links=$((links + 1)); fi
+    if present "usr/share/applications/$n"; then entries=$((entries + 1)); fi
+done
+if [ "$links" -eq 0 ] && [ "$entries" -eq 0 ]; then
+    branded "the stock Kubuntu desktop shortcuts are removed"
+else
+    stock "the stock Kubuntu desktop shortcuts are still installed ($links desktop link(s), $entries menu entry/entries)"
+fi
+if present usr/bin/kubuntu-restore-desktop-links ||
+    present usr/share/applications/org.kubuntu.restore-desktop-links.desktop; then
+    stock "the restore-desktop-links tool is still installed; it fails once the shortcuts are gone"
+else
+    branded "the restore-desktop-links tool and its menu entry are removed"
+fi
+if image etc/dpkg/dpkg.cfg.d/zhento-desktop-links 2>/dev/null |
+    grep -qx 'path-exclude=/etc/skel/Desktop/org.kubuntu.web.home.desktop'; then
+    branded "dpkg path filter keeps the removed shortcuts out on later unpacks"
+else
+    stock "no dpkg path filter for the removed desktop shortcuts: an upgrade puts them back"
+fi
+# The entries beside the removed ones have to survive: a step that took a whole
+# directory would leave an application menu with one entry in it.
+if present usr/share/applications/org.kubuntu.driver-manager.desktop; then
+    branded "the application menu keeps the entries beside the removed ones"
+else
+    stock "the desktop-shortcut step emptied /usr/share/applications"
+fi
+
+# ---------------------------------------------------------------------------
 printf '\n'
 if [ "$fail" -eq 0 ]; then
     printf 'All branded surfaces are in place.\n'

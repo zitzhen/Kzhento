@@ -44,6 +44,7 @@ Kzhento 是一款基于 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 定制的 Lin
 - **品牌重塑** —— `/etc/os-release` 和 GRUB 启动菜单是 Kzhento 的品牌入口（当前仍沿用继承而来的 ZhenTo 字样）。
 - **预置 Logo** —— 构建时从 [kzhento-icon](https://github.com/zitzhen/kzhento-icon) 下载 Kzhento Logo（固定 commit + SHA256 校验），安装到 `/usr/share/backgrounds/kzhento/`，仓库中不再存放二进制图片。
 - **默认壁纸** —— 移除自带的 Kubuntu 壁纸（`Kubuntu`、`Kubuntu Black`、`Kubuntu Light`），并把镜像内已有的 `Patak`（Áron Kovács，寒溪，来自 `plasma-workspace-wallpapers`）设为默认：同时改写 look-and-feel 的 `defaults`、布局脚本与锁屏配置。镜像内还会安装 `/etc/dpkg/dpkg.cfg.d/` 下的 dpkg 路径过滤器，即使日后升级或重装 `kubuntu-wallpapers`，这些 Kubuntu 壁纸也不会被解包回来。
+- **移除自带的 Kubuntu 桌面快捷方式** —— 新装的 Kubuntu 桌面上那两个网页快捷方式（「Kubuntu Website」「HOW-TO Guides」）会被移除，同时移除它们指向的应用菜单条目、以及把它们复制回桌面的 `kubuntu-restore-desktop-links` 工具；`/etc/dpkg/dpkg.cfg.d/` 下的 dpkg 路径过滤器保证升级后也不会被解包回来。
 - **仅 UEFI 镜像** —— 向 ISO 追加单个 EFI 系统分区，并使用 `xorriso` 生成启动项。
 - **预装开发工具** —— `curl`、`git`、`zsh` 和 [patchsplit](https://github.com/zitzhen/patchsplit)（来自 `ppa:zitzhen/patchsplit` PPA）。
 - **所有账户使用 zsh** —— 已有账户切换为 `/bin/zsh` 并安装启用 Starship 的 `.zshrc`，`/etc/default/useradd` 让新建账户使用同一 shell。
@@ -86,6 +87,8 @@ Kzhento 是一款基于 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 定制的 Lin
 ├── edit-wallpaper/
 │   ├── set-default-wallpaper.sh     # 将镜像内的壁纸 kpackage 设为默认（look-and-feel、布局、锁屏）
 │   └── remove-kubuntu-wallpapers.sh # 移除自带的 Kubuntu 壁纸，并用 dpkg 路径过滤器阻止其被解包回来
+├── edit-desktop-links/
+│   └── remove-kubuntu-desktop-links.sh # 移除自带的两个 Kubuntu 桌面快捷方式、对应菜单项与还原工具
 ├── edit-etc-default-useradd/
 │   ├── edit-etc-default-useradd.sh # 向 /etc/default/useradd 写入 SHELL=/bin/zsh（新建账户）
 │   ├── useradd               # Kzhento 的 /etc/default/useradd
@@ -173,7 +176,7 @@ sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 
 ### 品牌替换
 
-Kubuntu 自带的视觉元素在九个位置被替换，每个位置对应 `build.sh` 在解包层内执行的一步。另有五步设置的是镜像身份而非视觉元素，运行方式相同：
+Kubuntu 自带的视觉元素在九个位置被替换，每个位置对应 `build.sh` 在解包层内执行的一步。另有六步设置的是镜像身份或默认值而非视觉元素，运行方式相同：
 
 | 位置 | 由什么控制 | 对应步骤 |
 |---|---|---|
@@ -186,6 +189,7 @@ Kubuntu 自带的视觉元素在九个位置被替换，每个位置对应 `buil
 | 「关于本系统」页面 | `/etc/xdg/kcm-about-distrorc` | `edit-os-release/edit-about-system.sh` |
 | 任务栏启动器（Kickoff）按钮 | `start-here-kubuntu` 图标 | `edit-logo.sh/edit-icons.sh` |
 | 默认头像（新账户 + 登录界面） | `/etc/skel/.face`、`/usr/share/sddm/themes/*/faces/.face.icon`、`/usr/share/plasma/avatars/kzhento.png` | `edit-avatar/edit-avatar.sh` |
+| 自带的桌面快捷方式（「Kubuntu Website」「HOW-TO Guides」） | `/etc/skel/Desktop`、`/usr/share/applications`、`/usr/bin/kubuntu-restore-desktop-links` | `edit-desktop-links/remove-kubuntu-desktop-links.sh` |
 | 主机名 | `/etc/hostname` | `edit-hostname/edit-hostname.sh` |
 | 本机名解析 | `/etc/hosts`（`127.0.1.1`） | `edit-hosts/edit-hosts.sh` |
 | live 会话的主机名与用户名 | `/etc/casper.conf`（`HOST`、`USERNAME`、`FLAVOUR`） | `edit-casper/edit-casper.sh` |
@@ -205,6 +209,7 @@ Kubuntu 自带的视觉元素在九个位置被替换，每个位置对应 `buil
 
 `kubuntu-bug.png` 是**被删除**而不是只被遮挡，因为这一步的目的就是让 Kubuntu 徽标不再出现在任何可选位置。该文件属于 `kubuntu-settings-desktop`，所以还需要 `/etc/dpkg/dpkg.cfg.d/zhento-avatar` 这条路径过滤器，否则下次升级或重装会把文件解包回来；过滤器只点名这**一个文件**，因为同目录下的 Konqi 头像与 `photos/` 相册是 KDE 的素材，排除整个目录会在下次解包时把它们清空。删除时还必须处理两个连带点：`/etc/xdg/kcm-about-distrorc` 与 `kubuntu-settings-desktop` 自带的那份副本都把这个路径写成 `LogoPath`，悬空的路径会让「关于本系统」页面的 Logo 变空白（前者由 `edit-about-system.sh` 已经改成 `start-here-kde`，后者由这一步一并改写）。
 
+自带的桌面快捷方式不是「一个图标」，而是牵连三层文件。全新 Kubuntu 桌面只画两个图标——「Kubuntu Website」与「HOW-TO Guides」，来自 `/etc/skel/Desktop` 里指向 `/usr/share/applications` 的软链，这些文件都属于 `kubuntu-settings-desktop`。因为它们是指向应用菜单的软链，只删桌面那两份会留下两个点开什么都没有的菜单条目，*同时*用户还能把启动器再拖回桌面；所以 `edit-desktop-links/remove-kubuntu-desktop-links.sh` 连菜单条目一起删。同一个包还带着 `/usr/bin/kubuntu-restore-desktop-links` 及其菜单项，它唯一的工作就是把这两个软链复制回当前用户的桌面——软链删掉之后它会用自己的前置断言报错并退出 1，留着就是一个只会失败的功能，因此一并移除。`/etc/dpkg/dpkg.cfg.d/zhento-desktop-links` 把这六个路径挡在后续解包之外，且点的是**单个文件**而不是那两个目录：`/etc/skel/Desktop` 与 `/usr/share/applications` 里还有镜像要保留的其它条目。`/etc/passwd` 里每个带家目录的账户也会被清理——正常情况是空操作，因为自带镜像里并没有普通账户——但只删软链：同名普通文件是用户自己放的启动器。`/etc/skel/Desktop` 里也不留 `.zhento-orig`：备份文件本身会以文件图标出现在桌面上，正是这步要消掉的东西。
 
 - 欢迎中心是**两个独立的表面**。`kubuntu-notification-helper` 只负责弹出打开它的*通知*，其文案来自本仓库覆盖的 gettext 语言包；窗口的*内容*则是 `plasma-welcome` 的 `extra-pages/01-Kubuntu.qml`，标题、正文与两张图片都写死在 QML 里，而且上游对未翻译的源语言**没有** `plasma-welcome` 语言包，根本没有 msgid 可覆盖。只改通知的结果就是一个标题为 K-Zhento、内容却是 Kubuntu 导览的窗口——0.1.0 镜像正是如此。`edit-welcome.sh` 原地替换该页面并把原版留为 `extra-pages/kzhento/01-Kubuntu.qml.zhento-orig`；新页面用 `render.py` 渲染的字标，并去掉了 Donate 徽章（没有对应的 K-Zhento 募捐活动，指向别处会更糟）。
 - 页面**按原文件名原地替换**，这一步装的其他东西一律放进 `extra-pages/kzhento/`。plasma-welcome **并不**枚举 `extra-pages/*.qml`：`App::distroPages()` 列出的是 `QDir::Files`（没有任何文件名过滤），`Main.qml` 再把每个条目交给 `Qt.createComponent()`，而 Qt 按**内容**而不是扩展名选择解析器。也就是说，只要 `extra-pages/` 顶层有一个非隐藏、非目录的条目，它就是一页，叫什么名字都一样。0.1.0 时期的脚本把原版备份（`01-Kubuntu.qml.zhento-orig`，内容是完全合法的 QML）和字标（`kzhento-logo.png`）写在页面旁边，于是导览依次显示：K-Zhento 页、原版 Kubuntu 页、以及 PNG 的「此页面无法加载」错误页。任何形如 `*.qml` 的断言都发现不了它，因为这三个文件单独看都正确。现在两道闸门（`tests/lib/welcome-pages.sh`，由 `verify-artifact.sh` 与 `release-iso-probe.sh` 共用）按 plasma-welcome 的方式枚举该目录，安装脚本也会把旧版本留下的越界文件搬走。
