@@ -135,6 +135,9 @@ replay_casper() {
     HOST=live
     USERNAME=casper
     FLAVOUR=
+    # The path is the caller's argument by design: the whole point is to replay
+    # the same logic over several configs (ours, the stock one, broken ones).
+    # shellcheck disable=SC1090
     . "$conf"
     if [ -f "$TMP/disk-info" ] && [ -z "${FLAVOUR:-}" ]; then
         FLAVOUR="$(cut -d' ' -f1 "$TMP/disk-info" 2>/dev/null | tr '[A-Z]' '[a-z]')" || FLAVOUR=''
