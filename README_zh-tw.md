@@ -46,6 +46,7 @@ Kzhento 是一款基於 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 客製化的 
 - **歡迎中心** —— 不只換掉開啟視窗的通知（`kubuntu-notification-helper` 語言包），也換掉視窗內容：`plasma-welcome` 的 `extra-pages/01-Kubuntu.qml` 把 Kubuntu 標題、內文與兩張圖都寫死在 QML 裡，上游對未翻譯的來源語言沒有語言包可覆寫，因此由 `edit-notification/edit-welcome.sh` 原地取代該頁，原版備份與字標放在子目錄 `extra-pages/kzhento/`。plasma-welcome 會把 `extra-pages/` 頂層**每一個**非目錄檔案都當成一頁載入（`QDir::Files`，沒有副檔名過濾；Qt 依內容而非副檔名解析），放在頁面旁邊的備份與 PNG 因此會變成導覽裡多出來的兩頁。
 - **發行版圖示** —— `start-here-kde` 換成 Kzhento 圓環「Kz」標記：它是「關於此系統」頁面顯示的 Logo（該頁只接受圖示*名稱*，由 `QIcon::fromTheme()` 解析），也是 Plasma 應用程式啟動器所用的圖示名。由 `edit-logo.sh/edit-icons.sh` 為 Breeze、Breeze Dark 與 hicolor 的每個尺寸目錄寫入 PNG，並移除原本的 KDE SVG（保留為 `.zhento-orig`）。
 - **任務列啟動器（Kickoff）** —— Kubuntu 面板寫入的是另一個圖示名 `start-here-kubuntu`（`org.kubuntu.desktop.defaultPanel` 寫入 kickoff 組態，kubuntu-settings 每次登入再次強調），因此換掉 About 頁之後任務列按鈕仍畫著圓形 Kubuntu 徽標。同一次 `edit-icons.sh` 執行也會以該名稱安裝 Kzhento PNG，把原 SVG 留為 `.zhento-orig` 並刪除跨主題連結，避免 scalable 的 fallback 繼續解析到舊徽標。
+- **預設頭像** —— 頭像不是一項設定，而是每個新帳號都會繼承的公用檔案：accountsservice 的使用者範本寫著 `Icon=${HOME}/.face`，所以 `/etc/skel/.face` 就是 live 使用者與 Calamares 安裝帳號的頭像；內建 Kubuntu 的那份檔案與 `/usr/share/plasma/avatars/kubuntu-bug.png`（圓形藍色齒輪）是**同一張圖**（PNG 重新編碼過，並非逐位元組相同）。`edit-avatar/edit-avatar.sh` 把三處換成 Kzhento 標記：`/etc/skel/.face`（512×512）、各 SDDM 主題的 `faces/.face.icon`，以及相冊新條目 `/usr/share/plasma/avatars/kzhento.png`（使用者 KCM 是遞迴掃描 `plasma/avatars` 下的 `*.png`/`*.jpg` 來填相冊）。`kubuntu-bug.png` 會被**刪除**並以 `/etc/dpkg/dpkg.cfg.d/` 的 dpkg 路徑過濾器阻止其被解包回來；過濾器只點名這一個檔案，因為同目錄的 Konqi 頭像與 `photos/` 相冊是 KDE 素材。
 - **預設桌布** —— 移除內建的 Kubuntu 桌布（`Kubuntu`、`Kubuntu Black`、`Kubuntu Light`），並把映像內既有的 `Patak`（Áron Kovács，寒溪，來自 `plasma-workspace-wallpapers`）設為預設：同時改寫 look-and-feel 的 `defaults`、佈局指令碼與鎖定畫面設定。映像內另會安裝 `/etc/dpkg/dpkg.cfg.d/` 下的 dpkg 路徑過濾器，日後升級或重新安裝 `kubuntu-wallpapers` 也不會把這些 Kubuntu 桌布解包回來。
 - **僅 UEFI 映像** —— 附加單一 EFI 系統分割區至 ISO，並使用 `xorriso` 產生開機項目。
 - **預裝開發工具** —— `curl`、`git`、`zsh` 與 [patchsplit](https://github.com/zitzhen/patchsplit)（來自 `ppa:zitzhen/patchsplit` PPA）。
@@ -77,6 +78,8 @@ Kzhento 是一款基於 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 客製化的 
 │   ├── edit-logo.sh          # 建置時下載並安裝 Kzhento Logo
 │   ├── edit-pixmaps.sh       # 以 Kzhento 字標取代 /usr/share/pixmaps/ubuntu-logo-text-dark.png
 │   └── edit-icons.sh         # 取代 start-here-kde / start-here-kubuntu 圖示（「關於此系統」與啟動器）
+├── edit-avatar/
+│   └── edit-avatar.sh        # 取代預設頭像（/etc/skel/.face、SDDM 登入畫面）並移除 Kubuntu 頭像
 ├── edit-wallpaper/
 │   ├── set-default-wallpaper.sh     # 將映像內的桌布 kpackage 設為預設（look-and-feel、佈局、鎖定畫面）
 │   └── remove-kubuntu-wallpapers.sh # 移除內建的 Kubuntu 桌布，並以 dpkg 路徑過濾器阻止其被解包回來

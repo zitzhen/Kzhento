@@ -297,6 +297,44 @@ else
     branded "hicolor/scalable/places carries no start-here-kubuntu link"
 fi
 
+# The profile picture. accountsservice's user template copies ${HOME}/.face, so
+# /etc/skel/.face is the avatar of every account created after the image is
+# built, and the stock copy is the KuBuntu gear. The greeter draws the theme's
+# own faces/.face.icon for its blank username row, and the "Change avatar"
+# picker lists every PNG under plasma/avatars - including the stock Kubuntu one,
+# which this image removes and keeps out with a dpkg path filter.
+# Presence alone says nothing: a stock Kubuntu has /etc/skel/.face too, and it
+# is the same gear drawing as the gallery's kubuntu-bug.png (re-encoded, so
+# comparing the two files byte for byte would never match). What is checked
+# instead is that the inherited picture is the *same file* as the gallery entry
+# this step installs: both are written from one rendered PNG, so a build that
+# changed one and not the other - or left /etc/skel alone - is visible here.
+if ! present etc/skel/.face; then
+    stock "new accounts inherit no /etc/skel/.face"
+elif ! present usr/share/plasma/avatars/kzhento.png; then
+    stock "the inherited profile picture was not installed: no kzhento.png to compare it with"
+elif [ "$(image etc/skel/.face | sha256sum)" = "$(image usr/share/plasma/avatars/kzhento.png | sha256sum)" ]; then
+    branded "new accounts inherit the Kzhento profile picture"
+else
+    stock "the inherited profile picture is not the installed Kzhento mark"
+fi
+if present usr/share/plasma/avatars/kzhento.png; then
+    branded "avatar gallery carries kzhento.png"
+else
+    stock "avatar gallery has no kzhento.png entry"
+fi
+if present usr/share/plasma/avatars/kubuntu-bug.png; then
+    stock "the stock Kubuntu avatar is still in the gallery"
+else
+    branded "stock Kubuntu avatar removed from the gallery"
+fi
+if image etc/dpkg/dpkg.cfg.d/zhento-avatar 2>/dev/null |
+    grep -qx 'path-exclude=/usr/share/plasma/avatars/kubuntu-bug.png'; then
+    branded "dpkg path filter keeps the stock avatar out on later unpacks"
+else
+    stock "no dpkg path filter for the stock Kubuntu avatar"
+fi
+
 osrel=$(image /etc/os-release || true)
 logo=$(printf '%s\n' "$osrel" | sed -n 's/^LOGO=//p')
 if [ "$logo" = "start-here-kde" ]; then

@@ -118,6 +118,7 @@ preflight_checks() {
     for d in edit-plymouth/edit-plymouth.sh edit-plymouth/select-theme.sh \
         edit-plymouth/render.py edit-plymouth/plymouth/minimal.plymouth \
         edit-logo.sh/edit-pixmaps.sh edit-logo.sh/edit-icons.sh \
+        edit-avatar/edit-avatar.sh \
         edit-notification/edit-notification.sh \
         edit-notification/edit-welcome.sh edit-notification/plasma-welcome/01-Kzhento.qml \
         edit-wallpaper/set-default-wallpaper.sh edit-wallpaper/remove-kubuntu-wallpapers.sh \
@@ -592,6 +593,40 @@ apply_icons() {
 }
 
 # ---------------------------------------------------------------------------
+# Profile picture: the stock Kubuntu gear is a public file that every new account
+# inherits (/etc/skel/.face, copied by accountsservice's user template) plus the
+# greeter's own fallback under /usr/share/sddm/themes/*/faces/. Both become the
+# Kzhento mark, the same picture is added to the "Change avatar" gallery
+# (plasma/avatars, which plasma-workspace's users KCM scans recursively), and the
+# stock Kubuntu avatar is removed from that gallery and kept out with a dpkg path
+# filter.
+#
+# Runs after apply_icons: the avatar is fitted from the same rendered icon master
+# that step installs as start-here-kde, so a failed render surfaces next to the
+# icon work rather than as an unrelated early failure.
+# ---------------------------------------------------------------------------
+apply_avatar() {
+    local script="$SELF_DIR/edit-avatar/edit-avatar.sh"
+
+    [ -f "$script" ] || {
+        warn "edit-avatar/edit-avatar.sh is missing, skipping the profile picture"
+        return 0
+    }
+    # A tree without /etc/skel has nowhere for a new account's picture to come
+    # from, and one without Plasma has no gallery to add an entry to; the step
+    # reports those as skips itself. The mark cannot be rendered without the
+    # logo, and neither can the icon step above, which already hard-failed by
+    # then - so a missing logo here is a skip with a reason, not a second failure.
+    if [ ! -f "$SELF_DIR/logo/kzhento_transparent.png" ]; then
+        warn "No downloaded logo at logo/kzhento_transparent.png, skipping the profile picture"
+        return 0
+    fi
+
+    log "Installing the Kzhento profile picture"
+    sh "$script" "$SELF_DIR/logo" "$ROOT_DIR" || die "Failed to install the profile picture"
+}
+
+# ---------------------------------------------------------------------------
 # Boot splash: Kzhento theme + artwork for the stock spinner theme. The initramfs
 # is rebuilt afterwards by apply_plymouth_theme, once the chroot is gone.
 # ---------------------------------------------------------------------------
@@ -1005,6 +1040,7 @@ patch_layer() {
     apply_logo
     apply_pixmap_logo
     apply_icons
+    apply_avatar
     apply_plymouth
     apply_notification
     apply_welcome_page

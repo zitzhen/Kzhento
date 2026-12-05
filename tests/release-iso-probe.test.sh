@@ -124,6 +124,15 @@ make_image() {
             >"$root/usr/share/plasma/look-and-feel/org.kubuntu.desktop/contents/defaults"
         printf '[Greeter][Wallpaper][org.kde.image][General]\nDynamicMode=0\nImage=file:///usr/share/wallpapers/Patak\nPreviewImage=file:///usr/share/wallpapers/Patak\n' \
             >"$root/usr/share/kubuntu-default-settings/kf5-settings/kscreenlockerrc"
+        # Profile picture: the mark replaces the inherited /etc/skel/.face,
+        # the gallery gains the new entry, the stock Kubuntu avatar is gone and
+        # a path filter keeps it out of later unpacks.
+        mkdir -p "$root/etc/skel" "$root/usr/share/plasma/avatars" "$root/usr/share/sddm/themes/kubuntu/faces"
+        printf '\211PNG\r\n\032\n' >"$root/etc/skel/.face"
+        printf '\211PNG\r\n\032\n' >"$root/usr/share/plasma/avatars/kzhento.png"
+        printf '\211PNG\r\n\032\n' >"$root/usr/share/sddm/themes/kubuntu/faces/.face.icon"
+        printf 'path-exclude=/usr/share/plasma/avatars/kubuntu-bug.png\n' \
+            >"$root/etc/dpkg/dpkg.cfg.d/zhento-avatar"
     else
         ln -s ../../../pixmaps/ubuntu-logo-text-dark.png \
             "$root/usr/share/plymouth/themes/spinner/watermark.png"
@@ -135,6 +144,11 @@ make_image() {
             >"$root/usr/share/plasma/plasma-welcome/extra-pages/01-Kubuntu.qml"
         printf '[General]\nName=Kubuntu\nLogoPath=/usr/share/plasma/avatars/kubuntu-bug.png\n' \
             >"$root/etc/xdg/kcm-about-distrorc"
+        # A stock image ships the Kubuntu gear as the profile picture: it is
+        # both what /etc/skel/.face is a copy of and an entry in the picker.
+        mkdir -p "$root/etc/skel" "$root/usr/share/plasma/avatars"
+        printf '\211PNG\r\n\032\n' >"$root/etc/skel/.face"
+        printf '\211PNG\r\n\032\n' >"$root/usr/share/plasma/avatars/kubuntu-bug.png"
         printf 'PRETTY_NAME="Kubuntu 26.04.1 LTS"\nLOGO=ubuntu-logo\n' >"$root/etc/os-release"
         # The stock image names the icon but does not install it: the KDE
         # artwork lives in the theme as an SVG.
@@ -242,6 +256,10 @@ for expected in \
     "the stock Kubuntu wallpaper is still installed" \
     "no dpkg path filter for the removed wallpapers" \
     "the default wallpaper is the removed stock one: Kubuntu" \
+    "the inherited profile picture was not installed: no kzhento.png to compare it with" \
+    "avatar gallery has no kzhento.png entry" \
+    "the stock Kubuntu avatar is still in the gallery" \
+    "no dpkg path filter for the stock Kubuntu avatar" \
     "the lock screen still draws the removed stock wallpaper"; do
     case "$out" in
     *"$expected"*) ;;
@@ -252,6 +270,31 @@ for expected in \
     esac
 done
 ok "every stock surface is named in the report"
+
+# --- a build that installed the gallery entry but not /etc/skel ---
+# The two are written from one rendered PNG by the same step, so a build where
+# only one of them changed is a half-applied step, not a customised image.
+package "$TMP/skel-split" branded
+mkdir -p "$TMP/root-face" "$TMP/skel-split-x"
+# Re-pack with a source file that differs from the gallery entry.
+rm -rf "$TMP/root-skel-split"
+mkdir -p "$TMP/root-skel-split"
+unsquashfs -q -d "$TMP/root-skel-split" "$TMP/skel-split/filesystem.squashfs" >/dev/null 2>&1 ||
+    fail "cannot unpack the fixture layer"
+printf '\211PNG\r\n\032\n\000\001\002\003' >"$TMP/root-skel-split/etc/skel/.face"
+rm -f "$TMP/skel-split/filesystem.squashfs"
+mksquashfs "$TMP/root-skel-split" "$TMP/skel-split/filesystem.squashfs" \
+    -noappend -no-progress -quiet -comp gzip >/dev/null
+status=0
+out=$(bash "$PROBE" "$TMP/skel-split" 2>&1) || status=$?
+[ "$status" -ne 0 ] || fail "an image whose /etc/skel was not updated exited 0"
+case "$out" in
+*"the inherited profile picture is not the installed Kzhento mark"*) ok "an /etc/skel that was not updated is reported" ;;
+*)
+    printf '%s\n' "$out" >&2
+    fail "an /etc/skel that was not updated was not reported"
+    ;;
+esac
 
 # --- initramfs is what decides the boot screen --------------------------
 # A theme in the image without one in the initramfs still boots stock artwork,
