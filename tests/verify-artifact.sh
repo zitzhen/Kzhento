@@ -461,6 +461,62 @@ grep -qx 'LOGO=start-here-kde' "$TMP/os-release" ||
     die "/etc/os-release does not set LOGO=start-here-kde"
 ok "os-release LOGO matches the About page icon"
 
+# The profile picture: /etc/skel/.face is what accountsservice's user template
+# copies into every new account. A stock Kubuntu has that file too - it is the
+# same gear drawing as the gallery's kubuntu-bug.png, re-encoded, so comparing
+# the two byte for byte would never match and the check would either always pass
+# or always fail. What the build guarantees instead is that the inherited
+# picture and the gallery entry installed alongside it are the *same* file: both
+# are written from one rendered PNG, so a build that updated one and not the
+# other is a half-applied step.
+unsquashfs -cat "$TMP/$layer" /etc/skel/.face >"$TMP/skel-face.png" 2>/dev/null ||
+    die "Missing in image: /etc/skel/.face"
+[ "$(head -c 8 "$TMP/skel-face.png" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ] ||
+    die "/etc/skel/.face is not a PNG"
+python3 - "$TMP/skel-face.png" <<'PY' || die "/etc/skel/.face is not a 512 px square"
+import struct
+import sys
+
+with open(sys.argv[1], "rb") as f:
+    head = f.read(24)
+width, height = struct.unpack(">II", head[16:24])
+if (width, height) != (512, 512):
+    sys.exit(f"{width}x{height}")
+PY
+unsquashfs -cat "$TMP/$layer" /usr/share/plasma/avatars/kzhento.png >"$TMP/gallery-face.png" 2>/dev/null ||
+    die "Missing in image: /usr/share/plasma/avatars/kzhento.png"
+cmp -s "$TMP/skel-face.png" "$TMP/gallery-face.png" ||
+    die "/etc/skel/.face differs from the installed gallery entry: the profile picture step is half-applied"
+ok "/etc/skel/.face is the Kzhento mark, identical to the gallery entry"
+
+# The stock Kubuntu avatar has to be gone from the gallery: it is both what the
+# old /etc/skel/.face was a copy of and an entry the "Change avatar" picker
+# lists, so leaving it there puts the emblem back within one click.
+if unsquashfs -cat "$TMP/$layer" /usr/share/plasma/avatars/kubuntu-bug.png >/dev/null 2>&1; then
+    die "The stock Kubuntu avatar is still in the gallery: /usr/share/plasma/avatars/kubuntu-bug.png"
+fi
+ok "the stock Kubuntu avatar is gone from the gallery, which carries kzhento.png instead"
+
+# The removal has to survive an upgrade or a reinstall of the package that owns
+# the file, so the dpkg path filter has to name exactly that file - a filter for
+# the whole directory would empty KDE's Konqi/photo artwork on the next unpack.
+unsquashfs -cat "$TMP/$layer" /etc/dpkg/dpkg.cfg.d/zhento-avatar >"$TMP/zhento-avatar" 2>/dev/null ||
+    die "Missing in image: /etc/dpkg/dpkg.cfg.d/zhento-avatar"
+grep -qx 'path-exclude=/usr/share/plasma/avatars/kubuntu-bug.png' "$TMP/zhento-avatar" ||
+    die "The dpkg path filter does not exclude the stock Kubuntu avatar"
+ok "a dpkg path filter keeps the stock avatar out on later unpacks"
+
+# Both kcm-about-distrorc copies spelled that removed file as the About page's
+# logo. /etc/xdg is the one that wins and is checked above by its full contents;
+# the kf5-settings copy is not a conffile, so an upgrade restores it.
+unsquashfs -cat "$TMP/$layer" \
+    /usr/share/kubuntu-default-settings/kf5-settings/kcm-about-distrorc >"$TMP/kcm-about-kf5" 2>/dev/null ||
+    die "Missing in image: /usr/share/kubuntu-default-settings/kf5-settings/kcm-about-distrorc"
+if grep -q 'kubuntu-bug\.png' "$TMP/kcm-about-kf5"; then
+    die "The kf5-settings About-page config still points at the removed kubuntu-bug.png"
+fi
+ok "the kf5-settings About-page config does not point at the removed avatar"
+
 # The icon name has to resolve inside the image, and to the Kzhento mark rather
 # than the KDE one. The page asks for an icon *name* (QIcon::fromTheme), so a
 # file path would silently draw nothing; and the stock Breeze artwork is an SVG

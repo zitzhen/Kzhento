@@ -154,7 +154,7 @@ jobs:
         # installed again here.
         run: bash tests/welcome-pages.test.sh
 
-      - name: Artwork tests (boot splash + distro icon)
+      - name: Artwork tests (boot splash + distro icon + profile picture)
         run: |
           python3 -m pip install --quiet pillow
 
@@ -171,6 +171,7 @@ jobs:
 
           bash tests/render.test.sh
           bash tests/edit-icons.test.sh
+          bash tests/avatar.test.sh
           bash tests/edit-welcome.test.sh
 
   secrets:
