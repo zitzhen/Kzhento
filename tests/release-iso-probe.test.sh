@@ -133,6 +133,21 @@ make_image() {
         printf '\211PNG\r\n\032\n' >"$root/usr/share/sddm/themes/kubuntu/faces/.face.icon"
         printf 'path-exclude=/usr/share/plasma/avatars/kubuntu-bug.png\n' \
             >"$root/etc/dpkg/dpkg.cfg.d/zhento-avatar"
+        # Desktop shortcuts: the two skel symlinks, their menu entries and the
+        # tool that recreates them are gone, the entries beside them stay, and a
+        # path filter keeps the removed files out of later unpacks.
+        mkdir -p "$root/etc/skel/Desktop" "$root/usr/share/applications" "$root/usr/bin"
+        printf '[Desktop Entry]\nName=Driver Manager\n' \
+            >"$root/usr/share/applications/org.kubuntu.driver-manager.desktop"
+        for p in /etc/skel/Desktop/org.kfocus.web.howtos.desktop \
+            /etc/skel/Desktop/org.kubuntu.web.home.desktop \
+            /usr/share/applications/org.kfocus.web.howtos.desktop \
+            /usr/share/applications/org.kubuntu.web.home.desktop \
+            /usr/share/applications/org.kubuntu.restore-desktop-links.desktop \
+            /usr/bin/kubuntu-restore-desktop-links; do
+            printf 'path-exclude=%s\n' "$p" \
+                >>"$root/etc/dpkg/dpkg.cfg.d/zhento-desktop-links"
+        done
     else
         ln -s ../../../pixmaps/ubuntu-logo-text-dark.png \
             "$root/usr/share/plymouth/themes/spinner/watermark.png"
@@ -149,6 +164,20 @@ make_image() {
         mkdir -p "$root/etc/skel" "$root/usr/share/plasma/avatars"
         printf '\211PNG\r\n\032\n' >"$root/etc/skel/.face"
         printf '\211PNG\r\n\032\n' >"$root/usr/share/plasma/avatars/kubuntu-bug.png"
+        # A stock image draws the two Kubuntu web links on every new desktop
+        # (absolute symlinks into /usr/share/applications), and ships the tool
+        # that recreates them.
+        mkdir -p "$root/etc/skel/Desktop" "$root/usr/share/applications" "$root/usr/bin"
+        for n in org.kfocus.web.howtos.desktop org.kubuntu.web.home.desktop; do
+            printf '[Desktop Entry]\nName=Kubuntu link\n' \
+                >"$root/usr/share/applications/$n"
+            ln -s "/usr/share/applications/$n" "$root/etc/skel/Desktop/$n"
+        done
+        printf '#!/bin/bash\nexit 1\n' >"$root/usr/bin/kubuntu-restore-desktop-links"
+        printf '[Desktop Entry]\nName=Restore desktop links\n' \
+            >"$root/usr/share/applications/org.kubuntu.restore-desktop-links.desktop"
+        printf '[Desktop Entry]\nName=Driver Manager\n' \
+            >"$root/usr/share/applications/org.kubuntu.driver-manager.desktop"
         printf 'PRETTY_NAME="Kubuntu 26.04.1 LTS"\nLOGO=ubuntu-logo\n' >"$root/etc/os-release"
         # The stock image names the icon but does not install it: the KDE
         # artwork lives in the theme as an SVG.
@@ -260,6 +289,9 @@ for expected in \
     "avatar gallery has no kzhento.png entry" \
     "the stock Kubuntu avatar is still in the gallery" \
     "no dpkg path filter for the stock Kubuntu avatar" \
+    "the stock Kubuntu desktop shortcuts are still installed" \
+    "the restore-desktop-links tool is still installed" \
+    "no dpkg path filter for the removed desktop shortcuts" \
     "the lock screen still draws the removed stock wallpaper"; do
     case "$out" in
     *"$expected"*) ;;

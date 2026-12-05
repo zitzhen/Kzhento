@@ -44,6 +44,7 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 - **Rebranded identity** — `/etc/os-release` and the GRUB boot menu are the branding points for Kzhento (currently still populated with the inherited ZhenTo strings).
 - **Bundled logo** — the Kzhento logo is downloaded from [kzhento-icon](https://github.com/zitzhen/kzhento-icon) at build time (pinned commit + SHA256 check) and installed under `/usr/share/backgrounds/kzhento/`, so no binary artwork is stored in this repository.
 - **Default wallpaper** — the stock Kubuntu wallpapers (`Kubuntu`, `Kubuntu Black`, `Kubuntu Light`) are removed, and an installed kpackage — `Patak` (Áron Kovács, 寒溪) from `plasma-workspace-wallpapers` — becomes the default in the look-and-feel defaults, the layout scripts and the lock screen. A dpkg path filter in `/etc/dpkg/dpkg.cfg.d/` keeps the Kubuntu artwork out even after a package upgrade or reinstall.
+- **No stock Kubuntu desktop shortcuts** — the two web links a fresh Kubuntu draws on the desktop ("Kubuntu Website", "HOW-TO Guides") are removed, together with the application-menu entries they point at and the `kubuntu-restore-desktop-links` tool that recreates them; a dpkg path filter keeps them out after a package upgrade.
 - **UEFI-only image** — a single EFI system partition is appended to the ISO; boot entries are generated with `xorriso`.
 - **Developer tools preinstalled** — `curl`, `git`, `zsh`, and [patchsplit](https://github.com/zitzhen/patchsplit) (from the `ppa:zitzhen/patchsplit` PPA).
 - **zsh for every account** — existing accounts are switched to `/bin/zsh` with a Starship-enabled `.zshrc`, and `/etc/default/useradd` gives new accounts the same shell.
@@ -86,6 +87,8 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 ├── edit-wallpaper/
 │   ├── set-default-wallpaper.sh       # Make an installed kpackage the default (look-and-feel, layout, lock screen)
 │   └── remove-kubuntu-wallpapers.sh   # Remove the stock Kubuntu kpackages and filter them out of dpkg unpacks
+├── edit-desktop-links/
+│   └── remove-kubuntu-desktop-links.sh # Remove the two stock Kubuntu desktop shortcuts, their menu entries and the restore tool
 ├── edit-etc-default-useradd/
 │   ├── edit-etc-default-useradd.sh # Write SHELL=/bin/zsh into /etc/default/useradd (new accounts)
 │   ├── useradd               # Kzhento /etc/default/useradd
@@ -173,7 +176,7 @@ Both scripts also run against a real system or an unpacked root: `sudo ./edit-te
 
 ### Branding
 
-Kubuntu's own artwork is replaced on nine surfaces, each by a step that `build.sh` runs inside the unpacked layer. Five more steps set the image's identity rather than its artwork, and run the same way:
+Kubuntu's own artwork is replaced on nine surfaces, each by a step that `build.sh` runs inside the unpacked layer. Six more steps set the image's identity or its defaults rather than its artwork, and run the same way:
 
 | Surface | Controlled by | Step |
 |---|---|---|
@@ -186,6 +189,7 @@ Kubuntu's own artwork is replaced on nine surfaces, each by a step that `build.s
 | "About this System" page | `/etc/xdg/kcm-about-distrorc` | `edit-os-release/edit-about-system.sh` |
 | Taskbar launcher (Kickoff) button | the `start-here-kubuntu` icon | `edit-logo.sh/edit-icons.sh` |
 | Default profile picture (new accounts + greeter) | `/etc/skel/.face`, `/usr/share/sddm/themes/*/faces/.face.icon`, `/usr/share/plasma/avatars/kzhento.png` | `edit-avatar/edit-avatar.sh` |
+| Stock desktop shortcuts ("Kubuntu Website", "HOW-TO Guides") | `/etc/skel/Desktop`, `/usr/share/applications`, `/usr/bin/kubuntu-restore-desktop-links` | `edit-desktop-links/remove-kubuntu-desktop-links.sh` |
 | Host name | `/etc/hostname` | `edit-hostname/edit-hostname.sh` |
 | Local host resolution | `/etc/hosts` (`127.0.1.1`) | `edit-hosts/edit-hosts.sh` |
 | Live session host and user | `/etc/casper.conf` (`HOST`, `USERNAME`, `FLAVOUR`) | `edit-casper/edit-casper.sh` |
@@ -203,6 +207,7 @@ The profile picture is not a setting but a **public default file**: accountsserv
 
 `kubuntu-bug.png` is **removed** rather than only shadowed, because the point of the step is that the Kubuntu emblem is no longer on offer anywhere. The file belongs to `kubuntu-settings-desktop`, so `/etc/dpkg/dpkg.cfg.d/zhento-avatar` keeps it out of later unpacks; the filter names that single file, because the Konqi avatars and the `photos/` gallery beside it are KDE's artwork and excluding the directory would empty them on the next unpack. Removing it has two loose ends: both `kcm-about-distrorc` copies (the `/etc/xdg` one and the one `kubuntu-settings-desktop` ships under `kf5-settings`) spell that path as `LogoPath`, and a path to a file that no longer exists renders the About page's logo blank — `edit-about-system.sh` already repoints the first, and this step rewrites the second.
 
+The stock desktop shortcuts are three files, not one. A fresh Kubuntu desktop draws exactly two icons — "Kubuntu Website" and "HOW-TO Guides" — from symlinks in `/etc/skel/Desktop` into `/usr/share/applications`, and both files belong to `kubuntu-settings-desktop`. Because they are symlinks into the application menu, deleting only the desktop copies leaves two menu entries pointing at nothing to open *and* two launchers that the user could drag back onto the desktop, so `edit-desktop-links/remove-kubuntu-desktop-links.sh` removes the menu entries as well. The same package also ships `/usr/bin/kubuntu-restore-desktop-links` and its menu entry, whose only job is to copy those two symlinks into the current user's desktop; it exits 1 with its own precondition message once they are gone, which is why it goes too rather than staying as a menu item that can only fail. `/etc/dpkg/dpkg.cfg.d/zhento-desktop-links` keeps all six paths out of later unpacks, and it names individual files rather than the two directories: `/etc/skel/Desktop` and `/usr/share/applications` hold the other entries the image keeps. `~/Desktop` is cleaned for every account in `/etc/passwd` that has one — normally a no-op, since a stock image ships no regular accounts — but only symlinks: a regular file with one of those names is the user's own launcher. No `.zhento-orig` is kept beside the skel symlinks for the same reason — a backup file in `~/Desktop` would show up as an icon, which is the thing being removed.
 
 - The Welcome Center window is two separate surfaces. `kubuntu-notification-helper` only supplies the *notification* that opens it, and its strings come from a gettext catalogue this repository overrides. The window's *content* is `plasma-welcome`'s `extra-pages/01-Kubuntu.qml`, where the heading, the body and both images are written into the QML itself — and upstream ships no `plasma-welcome` catalogue for the untranslated source language, so there is no msgid to override. Branding the notification alone leaves a window titled K-Zhento containing Kubuntu's tour, which is exactly what the 0.1.0 build shipped. `edit-welcome.sh` replaces that page in place and keeps the stock one as `extra-pages/kzhento/01-Kubuntu.qml.zhento-orig`; the replacement draws the wordmark rendered by `render.py` and drops the Donate badge rather than repointing it at a campaign that does not exist.
 - The page is replaced at its **stock file name**, and everything else this step installs goes into `extra-pages/kzhento/`. plasma-welcome does *not* enumerate `extra-pages/*.qml`: `App::distroPages()` lists `QDir::Files` with no name filter, and `Main.qml` pushes every entry through `Qt.createComponent()`, which picks the parser by content rather than by extension. A file is a page if it is a non-hidden non-directory entry of `extra-pages/`, whatever it is called. The 0.1.0-era script wrote the stock backup (`01-Kubuntu.qml.zhento-orig`, entirely valid QML) and the wordmark (`kzhento-logo.png`) beside the page, so the tour showed K-Zhento's page, then the stock Kubuntu page again, then a "this page could not be loaded" error for the PNG — a defect that no `*.qml`-shaped assertion could catch, because every one of the three files was individually correct. Both gates now enumerate that directory the way plasma-welcome does (`tests/lib/welcome-pages.sh`, shared by `verify-artifact.sh` and `release-iso-probe.sh`), and the installer moves any strays left by an older build out of the way.

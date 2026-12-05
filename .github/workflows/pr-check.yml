@@ -129,6 +129,13 @@ jobs:
         # directories, so they run here rather than with the artwork tests.
         run: bash tests/edit-wallpaper.test.sh
 
+      - name: Desktop shortcut tests
+        # The two stock Kubuntu desktop links, their menu entries and the tool
+        # that recreates them. No artwork and no root: the step removes files,
+        # and the test asserts what it keeps beside them as much as what it
+        # deletes.
+        run: bash tests/desktop-links.test.sh
+
       - name: Boot splash payload tests
         run: bash tests/plymouth-payload.test.sh
 

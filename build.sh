@@ -122,6 +122,7 @@ preflight_checks() {
         edit-notification/edit-notification.sh \
         edit-notification/edit-welcome.sh edit-notification/plasma-welcome/01-Kzhento.qml \
         edit-wallpaper/set-default-wallpaper.sh edit-wallpaper/remove-kubuntu-wallpapers.sh \
+        edit-desktop-links/remove-kubuntu-desktop-links.sh \
         edit-hostname/edit-hostname.sh edit-hostname/hostname \
         edit-hosts/edit-hosts.sh edit-hosts/hosts \
         edit-casper/edit-casper.sh edit-casper/casper.conf \
@@ -917,6 +918,34 @@ apply_wallpaper_removal() {
 }
 
 # ---------------------------------------------------------------------------
+# Desktop shortcuts: Kubuntu draws two web links on a fresh desktop ("Kubuntu
+# Website", "HOW-TO Guides") from symlinks in /etc/skel/Desktop, and ships a
+# menu action that recreates them. All three go, with the menu entries the
+# symlinks point at, kept out by a dpkg path filter so an upgrade of
+# kubuntu-settings-desktop cannot put them back.
+#
+# Runs after the chroot. The image itself has no regular accounts (only root
+# and nobody), so this is not about their homes: it is that the chroot's apt
+# work can unpack kubuntu-settings-desktop, and both the removal and the path
+# filter that keeps the files out have to land after the last of that.
+# ---------------------------------------------------------------------------
+apply_desktop_links() {
+    local script="$SELF_DIR/edit-desktop-links/remove-kubuntu-desktop-links.sh"
+
+    [ -f "$script" ] || {
+        warn "edit-desktop-links/remove-kubuntu-desktop-links.sh is missing, skipping the desktop shortcuts"
+        return 0
+    }
+    [ -d "$ROOT_DIR/usr/share/applications" ] || {
+        warn "No /usr/share/applications in the image, skipping the desktop shortcuts"
+        return 0
+    }
+
+    log "Removing the stock Kubuntu desktop shortcuts"
+    sh "$script" "$ROOT_DIR" || die "Failed to remove the stock Kubuntu desktop shortcuts"
+}
+
+# ---------------------------------------------------------------------------
 # About this System: kcm-about-distrorc for kcm_about-distro
 # ---------------------------------------------------------------------------
 apply_about_system() {
@@ -1046,6 +1075,7 @@ patch_layer() {
     apply_welcome_page
     apply_wallpaper_default
     apply_wallpaper_removal
+    apply_desktop_links
     apply_useradd_defaults
     apply_login_shell_defaults
     apply_hostname

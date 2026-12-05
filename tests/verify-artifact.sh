@@ -600,6 +600,58 @@ for f in start-here-kubuntu.svg start-here-kubuntu.svgz; do
 done
 ok "taskbar launcher icon (start-here-kubuntu) is the Kzhento mark"
 
+# 9b. Desktop shortcuts. A stock Kubuntu draws two web links on a fresh
+#     desktop, as symlinks in /etc/skel/Desktop - the directory every account
+#     created later gets a copy of. They point at application-menu entries, so
+#     all four files go together, plus the menu action that recreates the
+#     symlinks (it exits 1 once they are gone, since its own precondition is
+#     that they exist). A surviving skel symlink is an icon on the desktop of
+#     the live session and of the installed system.
+#
+#     "-cat" follows a symlink, so a path that is a link cannot be probed that
+#     way: its mode is read from a listing that also prints the leading
+#     directories, and the entry is picked out by its exact name.
+desktop_entry_mode() {
+    unsquashfs -lls "$TMP/$layer" "$1" 2>/dev/null |
+        sed -n 's/^\([^ ]*\) [^ ]* *[0-9]* [0-9-]* [0-9:]* squashfs-root\(.*\)$/\1 \2/p' |
+        awk -v p="$1" '$2 == p { print $1; exit }'
+}
+for name in org.kfocus.web.howtos.desktop org.kubuntu.web.home.desktop; do
+    mode=$(desktop_entry_mode "/etc/skel/Desktop/$name")
+    case "$mode" in
+    "") ;; # gone, which is the point
+    *) die "A stock Kubuntu desktop shortcut is still in the image: /etc/skel/Desktop/$name (mode $mode)" ;;
+    esac
+    if unsquashfs -cat "$TMP/$layer" "/usr/share/applications/$name" >/dev/null 2>&1; then
+        die "A stock Kubuntu menu entry is still in the image: /usr/share/applications/$name"
+    fi
+done
+for f in usr/bin/kubuntu-restore-desktop-links \
+    usr/share/applications/org.kubuntu.restore-desktop-links.desktop; do
+    if unsquashfs -cat "$TMP/$layer" "/$f" >/dev/null 2>&1; then
+        die "/$f is still in the image: it can only fail once the shortcuts are gone"
+    fi
+done
+# The directory itself stays, and the entries beside the removed ones do too:
+# a step that took the whole directory would empty the application menu.
+unsquashfs -cat "$TMP/$layer" /usr/share/applications/org.kubuntu.driver-manager.desktop \
+    >/dev/null 2>&1 ||
+    die "The desktop-shortcut step removed unrelated menu entries: org.kubuntu.driver-manager.desktop is missing"
+ok "the stock Kubuntu desktop shortcuts, their menu entries and the restore tool are gone"
+
+unsquashfs -cat "$TMP/$layer" /etc/dpkg/dpkg.cfg.d/zhento-desktop-links >"$TMP/zhento-desktop-links" 2>/dev/null ||
+    die "Missing in image: /etc/dpkg/dpkg.cfg.d/zhento-desktop-links"
+for p in /etc/skel/Desktop/org.kfocus.web.howtos.desktop \
+    /etc/skel/Desktop/org.kubuntu.web.home.desktop \
+    /usr/share/applications/org.kfocus.web.howtos.desktop \
+    /usr/share/applications/org.kubuntu.web.home.desktop \
+    /usr/share/applications/org.kubuntu.restore-desktop-links.desktop \
+    /usr/bin/kubuntu-restore-desktop-links; do
+    grep -qx "path-exclude=$p" "$TMP/zhento-desktop-links" ||
+        die "The dpkg path filter does not exclude $p; an upgrade would put it back"
+done
+ok "a dpkg path filter keeps the removed shortcuts out on later unpacks"
+
 # 10. The initramfs GRUB loads must be this build's, carrying the live-boot
 #     config.
 #
