@@ -88,6 +88,15 @@ Kzhento 是一款基于 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 定制的 Lin
 │   ├── edit-etc-default-useradd.sh # 向 /etc/default/useradd 写入 SHELL=/bin/zsh（新建账户）
 │   ├── useradd               # Kzhento 的 /etc/default/useradd
 │   └── .zshrc                # Kzhento 的 ~/.zshrc（Starship 提示符）
+├── edit-hostname/
+│   ├── edit-hostname.sh      # 校验主机名并写入 /etc/hostname
+│   └── hostname              # Kzhento 的 /etc/hostname
+├── edit-hosts/
+│   ├── edit-hosts.sh         # 安装 /etc/hosts（拒绝空载荷）
+│   └── hosts                 # Kzhento 的 /etc/hosts（localhost + 127.0.1.1 kzhento）
+├── edit-casper/
+│   ├── edit-casper.sh        # 写入 /etc/casper.conf（live 会话的主机名与用户名）
+│   └── casper.conf           # Kzhento 的 live 身份（HOST/USERNAME/FLAVOUR 三项全固定）
 ├── install-app/
 │   ├── ppa.list              # 构建时启用的额外 PPA
 │   ├── curl.sh, git.sh, zsh.sh, patchsplit.sh
@@ -158,7 +167,7 @@ sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 
 ### 品牌替换
 
-Kubuntu 自带的视觉元素在八个位置被替换，每个位置对应 `build.sh` 在解包层内执行的一步：
+Kubuntu 自带的视觉元素在十一个位置被替换，每个位置对应 `build.sh` 在解包层内执行的一步：
 
 | 位置 | 由什么控制 | 对应步骤 |
 |---|---|---|
@@ -170,6 +179,9 @@ Kubuntu 自带的视觉元素在八个位置被替换，每个位置对应 `buil
 | 欢迎中心首页 | `plasma-welcome/extra-pages/01-Kubuntu.qml`（备份与字标在 `extra-pages/kzhento/`） | `edit-notification/edit-welcome.sh` |
 | 「关于本系统」页面 | `/etc/xdg/kcm-about-distrorc` | `edit-os-release/edit-about-system.sh` |
 | 任务栏启动器（Kickoff）按钮 | `start-here-kubuntu` 图标 | `edit-logo.sh/edit-icons.sh` |
+| 主机名 | `/etc/hostname` | `edit-hostname/edit-hostname.sh` |
+| 本机名解析 | `/etc/hosts`（`127.0.1.1`） | `edit-hosts/edit-hosts.sh` |
+| live 会话的主机名与用户名 | `/etc/casper.conf`（`HOST`、`USERNAME`、`FLAVOUR`） | `edit-casper/edit-casper.sh` |
 
 - 「默认壁纸」并不是一项设置。`edit-wallpaper/set-default-wallpaper.sh` 会同时改写 Plasma 读取壁纸的三个地方：look-and-feel 的 `[Wallpaper] Image=`、生成新账户 `appletsrc` 的布局脚本（Kubuntu 的主题把自家壁纸和昼夜标记写死在那里）、以及锁屏的 `[Greeter][Wallpaper]` 段。脚本只改动指向自带 Kubuntu 壁纸（或目标壁纸自身）的条目，Breeze 自己的 `Next` 默认值保持不变。随后 `remove-kubuntu-wallpapers.sh` 删除三个 `kubuntu-wallpapers` kpackage，并安装 dpkg **路径过滤器**（`/etc/dpkg/dpkg.cfg.d/zhento-wallpapers`）——只删目录的话，下次升级或重装 `kubuntu-wallpapers` 会把它们解包回来，而该包是 `kubuntu-settings-desktop` 的硬依赖，无法直接卸载。`WALLPAPER=<名称>` 可换成镜像内任意已安装的 kpackage。
 

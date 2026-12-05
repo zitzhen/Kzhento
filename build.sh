@@ -123,6 +123,7 @@ preflight_checks() {
         edit-wallpaper/set-default-wallpaper.sh edit-wallpaper/remove-kubuntu-wallpapers.sh \
         edit-hostname/edit-hostname.sh edit-hostname/hostname \
         edit-hosts/edit-hosts.sh edit-hosts/hosts \
+        edit-casper/edit-casper.sh edit-casper/casper.conf \
         edit-os-release/edit-about-system.sh edit-os-release/kcm-about-distrorc; do
         if [ ! -f "$SELF_DIR/$d" ]; then
             warn "Branding input missing, its step will be skipped: $d"
@@ -381,6 +382,35 @@ apply_hosts() {
 
     log "Writing /etc/hosts"
     sh "$src" "$ROOT_DIR/etc/hosts" || die "Failed to write /etc/hosts"
+}
+
+# ---------------------------------------------------------------------------
+# Live session identity. /etc/hostname and /etc/hosts above are what an
+# *installed* system gets; a live USB never sees them, because casper rewrites
+# both after mounting the squashfs (scripts/casper-bottom/18hostname) from the
+# HOST and USERNAME variables in /etc/casper.conf.
+#
+# casper derives those variables from the first word of /.disk/info, which the
+# base image still spells "Kubuntu ..." -> host and user "kubuntu", whatever
+# the image ships. Setting HOST and USERNAME here is not enough: the derivation
+# only runs while FLAVOUR is empty, and it overwrites both when it does. The
+# payload pins all three so the derivation is skipped.
+#
+# This must run before apply_plymouth_theme, which rebuilds the initramfs: the
+# casper hook only copies /etc/casper.conf into it at that point, and
+# sync_casper_boot then installs the result as /casper/initrd.
+# ---------------------------------------------------------------------------
+apply_casper_identity() {
+    local src="$SELF_DIR/edit-casper/edit-casper.sh"
+
+    [ -f "$src" ] || {
+        warn "edit-casper/edit-casper.sh is missing, skipping the live session identity"
+        return 0
+    }
+
+    log "Writing /etc/casper.conf (live session host and user)"
+    sh "$src" "$ROOT_DIR/etc/casper.conf" ||
+        die "Failed to write /etc/casper.conf"
 }
 
 # ---------------------------------------------------------------------------
@@ -929,6 +959,7 @@ patch_layer() {
     apply_useradd_defaults
     apply_hostname
     apply_hosts
+    apply_casper_identity
     apply_terminal
 
     log "Cleaning up build-time artifacts"
