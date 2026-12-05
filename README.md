@@ -88,6 +88,10 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 │   ├── edit-etc-default-useradd.sh # Write SHELL=/bin/zsh into /etc/default/useradd (new accounts)
 │   ├── useradd               # Kzhento /etc/default/useradd
 │   └── .zshrc                # Kzhento ~/.zshrc with the Starship prompt
+├── edit-login-shell/
+│   ├── edit-adduser-conf.sh  # Append DSHELL=/bin/zsh to /etc/adduser.conf (live session)
+│   ├── adduser.conf          # Kzhento /etc/adduser.conf fragment
+│   └── edit-calamares-users.sh # Point the Calamares users module at zsh (installed system)
 ├── edit-hostname/
 │   ├── edit-hostname.sh      # Validate a hostname and write /etc/hostname
 │   └── hostname              # Kzhento /etc/hostname
@@ -167,7 +171,7 @@ Both scripts also run against a real system or an unpacked root: `sudo ./edit-te
 
 ### Branding
 
-Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.sh` runs inside the unpacked layer. Three more steps set the image's identity rather than its artwork, and run the same way:
+Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.sh` runs inside the unpacked layer. Five more steps set the image's identity rather than its artwork, and run the same way:
 
 | Surface | Controlled by | Step |
 |---|---|---|
@@ -182,6 +186,8 @@ Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.
 | Host name | `/etc/hostname` | `edit-hostname/edit-hostname.sh` |
 | Local host resolution | `/etc/hosts` (`127.0.1.1`) | `edit-hosts/edit-hosts.sh` |
 | Live session host and user | `/etc/casper.conf` (`HOST`, `USERNAME`, `FLAVOUR`) | `edit-casper/edit-casper.sh` |
+| Login shell for the live user | `/etc/adduser.conf` (`DSHELL`) | `edit-login-shell/edit-adduser-conf.sh` |
+| Login shell for installed accounts | `/etc/calamares/modules/users.conf` (`user.shell`) | `edit-login-shell/edit-calamares-users.sh` |
 
 The splash artwork is generated from the logo rather than shipped as a static file, so it stays in sync with the brand: `edit-plymouth/render.py` produces a white-on-transparent watermark (the full logo, at the bottom of the boot screen), a 48×48 spinner frame and a 512×512 icon master, the last two cut from the same ringed "Kz", plus a 1024×309 wordmark for the Welcome Center page. The spinner and the watermark are recoloured for the black boot screen (charcoal ink to white, blue accents kept); the icon master and the wordmark keep the logo's own colours, because they are drawn on the light desktop. `tests/render.test.sh` checks all four.
 
@@ -208,6 +214,16 @@ Each step is skipped with a warning, not a failure, when its inputs are absent �
 The hostname steps are the exception to "branding is cosmetic", and that is why they have their own test. The stock image ships `/etc/hostname` as `localhost.localdomain` and an **empty** `/etc/hosts`, so a build that never runs these two steps still boots — it just cannot resolve its own name: `sudo` is slow or complains, and the login prompt shows the upstream host name. `edit-hostname.sh` validates the payload against DNS label rules before writing it (`kzhento` today; `my-host` is accepted, `-host`, `host-` and `my--host` are not) and writes a single trailing newline. `edit-hosts.sh` refuses an empty payload, since overwriting with one would leave the target without its `localhost` entries. `tests/hostname.test.sh` pins both, and — the part that matters — asserts that `patch_layer()` in `build.sh` actually calls the two steps against `$ROOT_DIR`; the payloads were committed once without a caller, and an isolated script test would have passed the whole time.
 
 The hostname steps alone do **not** fix a live USB, and that is worth stating because the opposite is the natural assumption. `/etc/hostname` and `/etc/hosts` in the image are what an *installed* system gets: the Calamares `unpackfs` step copies them to the target disk verbatim, and the install sequence has no `hostname` module to overwrite them. A live session never sees them, because casper rewrites both **after** mounting the squashfs (`scripts/casper-bottom/18hostname`) from `HOST` and `USERNAME` in `/etc/casper.conf`. Those two are themselves replaced by the first word of `/cdrom/.disk/info` — still `Kubuntu ...` in the base image — whenever `FLAVOUR` is empty, which is how a correctly branded image came to boot a live USB as host and user `kubuntu`. `edit-casper/casper.conf` pins all three variables so that derivation is skipped; pinning only `HOST` and `USERNAME` does nothing, since the derivation runs when `FLAVOUR` is empty and overwrites both. The file also has to be written before `apply_plymouth_theme`, because the casper initramfs hook only copies it into the initramfs while that rebuild happens, and `sync_casper_boot` installs that initramfs as `/casper/initrd`. `tests/casper-identity.test.sh` replays casper's own logic over the payload instead of restating it, and `verify-artifact.sh` checks the copy inside `/casper/initrd` — not the layer's — since that is the one casper reads.
+
+The same split applies to the login shell, and it is why an image whose `/etc/default/useradd` says `SHELL=/bin/zsh` still handed out bash logins. Three tools create accounts here and no two of them read the same file:
+
+| Account | Created at boot/install by | Reads |
+|---|---|---|
+| root and the accounts baked into the image | `build.sh` itself | `/etc/passwd` (`edit-terminal/edit-terminal.sh` rewrites it) |
+| the live session user | `user-setup` -> `adduser(8)` | `/etc/adduser.conf` (`DSHELL=`) |
+| the account created during installation | Calamares | `/etc/calamares/modules/users.conf` (`user.shell`) |
+
+`/etc/default/useradd` (`SHELL=`) is read only by `useradd(8)`, which neither of the last two paths reaches. `adduser` falls back to the Perl-side `dshell => "/bin/bash"` whenever `DSHELL` is left commented out, which is how the stock file ships it; `calamares-settings-kubuntu` sets `shell: /bin/bash` explicitly, with a comment saying the value is pinned rather than deferred. So `edit-login-shell/` edits both files. Both are *appended to or rewritten in place* rather than replaced, because the stock files also carry UID/GID ranges, home directory rules, `USERGROUPS`, `sudoersGroup`, `defaultGroups` and the password policy, all of which must survive — and both steps are idempotent, so a rebuild does not grow a second `DSHELL=` line. `tests/login-shell.test.sh` covers all three files, asserts the stock settings are untouched, and pins that the Calamares step runs after the chroot's `install-app` run, which is what unpacks those modules in the first place.
 
 ## Using the ISO
 

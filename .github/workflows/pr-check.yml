@@ -101,6 +101,14 @@ jobs:
       - name: Login shell tests
         run: bash tests/terminal.test.sh
 
+      - name: Login shell default tests
+        # /etc/default/useradd is pinned to /bin/zsh and the image still handed
+        # live users bash: useradd(8) reads that file, adduser(8) reads
+        # /etc/adduser.conf, and Calamares reads its own users.conf key. Three
+        # tools, three files. The file asserts all of them, including that the
+        # stock settings in each file survive the edit.
+        run: bash tests/login-shell.test.sh
+
       - name: Hostname tests
         # These two payloads were committed without a caller, so the image kept
         # the upstream hostname and an empty /etc/hosts while every isolated

@@ -88,6 +88,10 @@ Kzhento 是一款基于 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 定制的 Lin
 │   ├── edit-etc-default-useradd.sh # 向 /etc/default/useradd 写入 SHELL=/bin/zsh（新建账户）
 │   ├── useradd               # Kzhento 的 /etc/default/useradd
 │   └── .zshrc                # Kzhento 的 ~/.zshrc（Starship 提示符）
+├── edit-login-shell/
+│   ├── edit-adduser-conf.sh  # 向 /etc/adduser.conf 追加 DSHELL=/bin/zsh（live 会话）
+│   ├── adduser.conf          # Kzhento 的 /etc/adduser.conf 片段
+│   └── edit-calamares-users.sh # 把 Calamares 用户模块的登录 shell 指向 zsh（装机账户）
 ├── edit-hostname/
 │   ├── edit-hostname.sh      # 校验主机名并写入 /etc/hostname
 │   └── hostname              # Kzhento 的 /etc/hostname
@@ -167,7 +171,7 @@ sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 
 ### 品牌替换
 
-Kubuntu 自带的视觉元素在十一个位置被替换，每个位置对应 `build.sh` 在解包层内执行的一步：
+Kubuntu 自带的视觉元素在八个位置被替换，每个位置对应 `build.sh` 在解包层内执行的一步。另有五步设置的是镜像身份而非视觉元素，运行方式相同：
 
 | 位置 | 由什么控制 | 对应步骤 |
 |---|---|---|
@@ -182,6 +186,8 @@ Kubuntu 自带的视觉元素在十一个位置被替换，每个位置对应 `b
 | 主机名 | `/etc/hostname` | `edit-hostname/edit-hostname.sh` |
 | 本机名解析 | `/etc/hosts`（`127.0.1.1`） | `edit-hosts/edit-hosts.sh` |
 | live 会话的主机名与用户名 | `/etc/casper.conf`（`HOST`、`USERNAME`、`FLAVOUR`） | `edit-casper/edit-casper.sh` |
+| live 用户的登录 shell | `/etc/adduser.conf`（`DSHELL`） | `edit-login-shell/edit-adduser-conf.sh` |
+| 装机账户的登录 shell | `/etc/calamares/modules/users.conf`（`user.shell`） | `edit-login-shell/edit-calamares-users.sh` |
 
 - 「默认壁纸」并不是一项设置。`edit-wallpaper/set-default-wallpaper.sh` 会同时改写 Plasma 读取壁纸的三个地方：look-and-feel 的 `[Wallpaper] Image=`、生成新账户 `appletsrc` 的布局脚本（Kubuntu 的主题把自家壁纸和昼夜标记写死在那里）、以及锁屏的 `[Greeter][Wallpaper]` 段。脚本只改动指向自带 Kubuntu 壁纸（或目标壁纸自身）的条目，Breeze 自己的 `Next` 默认值保持不变。随后 `remove-kubuntu-wallpapers.sh` 删除三个 `kubuntu-wallpapers` kpackage，并安装 dpkg **路径过滤器**（`/etc/dpkg/dpkg.cfg.d/zhento-wallpapers`）——只删目录的话，下次升级或重装 `kubuntu-wallpapers` 会把它们解包回来，而该包是 `kubuntu-settings-desktop` 的硬依赖，无法直接卸载。`WALLPAPER=<名称>` 可换成镜像内任意已安装的 kpackage。
 
@@ -203,6 +209,16 @@ Kubuntu 自带的视觉元素在十一个位置被替换，每个位置对应 `b
 
 当某一步的输入不存在时，该步会以警告跳过而不是直接失败，因此不含 KDE 的镜像也能正常构建。
 
+
+登录 shell 也是同样的分裂结构，这也正是为什么 `/etc/default/useradd` 写着 `SHELL=/bin/zsh` 的镜像仍然给出 bash 登录。这里有三条创建账户的路径，任意两条读的都不是同一个文件：
+
+| 账户 | 由谁在何时创建 | 读哪个文件 |
+|---|---|---|
+| root 与镜像内置账户 | `build.sh` 自身 | `/etc/passwd`（`edit-terminal/edit-terminal.sh` 重写） |
+| live 会话用户 | `user-setup` → `adduser(8)` | `/etc/adduser.conf`（`DSHELL=`） |
+| 安装过程创建的账户 | Calamares | `/etc/calamares/modules/users.conf`（`user.shell`） |
+
+`/etc/default/useradd`（`SHELL=`）只被 `useradd(8)` 读取，而后两条路径都到不了它。`adduser` 在 `DSHELL` 保持注释时回落到 Perl 侧的 `dshell => "/bin/bash"`——原版文件正是这样；`calamares-settings-kubuntu` 则明确写着 `shell: /bin/bash`，注释说明这是固定值而非交由 Calamares 推断。因此 `edit-login-shell/` 两个文件都改。两者都是**追加或在原位改写**而非整体覆盖，因为原版文件还带着 UID/GID 区间、家目录规则、`USERGROUPS`、`sudoersGroup`、`defaultGroups` 与密码策略，这些都必须保留；两个步骤也都幂等，重建不会多出第二行 `DSHELL=`。`tests/login-shell.test.sh` 覆盖全部三处，断言原版设置未被破坏，并钉住 Calamares 那一步必须排在 chroot 的 `install-app` 之后——那些模块正是由它解包出来的。
 ## 使用 ISO
 
 1. **写入 U 盘**（请将 `/dev/sdX` 替换为你的实际设备——此操作会清空该设备）：

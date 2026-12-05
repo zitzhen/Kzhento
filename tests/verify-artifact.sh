@@ -216,6 +216,28 @@ cmp -s "$TMP/skel.zshrc" "$REPO_DIR/edit-etc-default-useradd/.zshrc" ||
     die "/etc/skel/.zshrc in ISO differs from edit-etc-default-useradd/.zshrc"
 ok "in-image /etc/skel/.zshrc matches the repository payload"
 
+# 8c. The two account-creation paths that do not run during the build.
+#
+#     The checks above cover root and the accounts baked into the image, but
+#     neither the live user nor the installed one exists yet: user-setup creates
+#     the live account at boot and Calamares creates the installed one during
+#     installation. They read different files than useradd(8) does --
+#     /etc/adduser.conf (DSHELL) and the Calamares users module (user.shell) --
+#     so pinning /etc/default/useradd alone left both on bash.
+unsquashfs -cat "$TMP/$layer" /etc/adduser.conf >"$TMP/adduser.conf" 2>/dev/null ||
+    die "Missing in image: /etc/adduser.conf"
+[ "$(sed -n 's/^DSHELL=//p' "$TMP/adduser.conf" | tail -n 1)" = "/bin/zsh" ] ||
+    die "/etc/adduser.conf does not set DSHELL=/bin/zsh: the live user would get bash"
+ok "/etc/adduser.conf gives adduser-created accounts /bin/zsh"
+
+unsquashfs -cat "$TMP/$layer" /etc/calamares/modules/users.conf >"$TMP/calamares-users" 2>/dev/null ||
+    die "Missing in image: /etc/calamares/modules/users.conf"
+[ "$(sed -n 's/^  shell:[[:space:]]*//p' "$TMP/calamares-users" | tail -n 1)" = "/bin/zsh" ] ||
+    die "the Calamares users module does not set shell: /bin/zsh: installed accounts would get bash"
+grep -q '^sudoersGroup:[[:space:]]' "$TMP/calamares-users" ||
+    die "the Calamares users module lost its sudoersGroup setting"
+ok "the Calamares users module gives installed accounts /bin/zsh"
+
 # 8b. Hostname and hosts. The stock image ships an empty /etc/hosts and
 #     /etc/hostname holding "localhost.localdomain", so "the file exists" is
 #     not the check: both have to match the repository payloads, or the steps

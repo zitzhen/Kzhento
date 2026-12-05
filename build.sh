@@ -124,6 +124,8 @@ preflight_checks() {
         edit-hostname/edit-hostname.sh edit-hostname/hostname \
         edit-hosts/edit-hosts.sh edit-hosts/hosts \
         edit-casper/edit-casper.sh edit-casper/casper.conf \
+        edit-login-shell/edit-adduser-conf.sh edit-login-shell/edit-calamares-users.sh \
+        edit-login-shell/adduser.conf \
         edit-os-release/edit-about-system.sh edit-os-release/kcm-about-distrorc; do
         if [ ! -f "$SELF_DIR/$d" ]; then
             warn "Branding input missing, its step will be skipped: $d"
@@ -411,6 +413,58 @@ apply_casper_identity() {
     log "Writing /etc/casper.conf (live session host and user)"
     sh "$src" "$ROOT_DIR/etc/casper.conf" ||
         die "Failed to write /etc/casper.conf"
+}
+
+# ---------------------------------------------------------------------------
+# Login shell for accounts the image itself does not contain.
+#
+# apply_useradd_defaults pins /etc/default/useradd, which only useradd(8)
+# reads. The two tools that actually create accounts here read different files:
+#
+#   live user    user-setup -> adduser(8)  <- /etc/adduser.conf     (DSHELL=)
+#   installed    Calamares  -> its own key <- users.conf user.shell
+#
+# For the installed account the module reads user.shell from that file and
+# passes it to useradd -s, so /etc/default/useradd never comes into play
+# either -- the module's own key wins over everything.
+#
+# Calamares' users.conf sets shell: /bin/bash explicitly (calamares-settings-
+# kubuntu does this on purpose, for Ubuntu's platform expectation), which beats
+# every other default for the installed system. adduser falls back to the
+# Perl-side dshell => "/bin/bash" whenever adduser.conf leaves DSHELL commented
+# out, which the stock file does.
+#
+# Both steps edit an existing file in place; neither replaces one, because the
+# stock files also carry UID ranges, home rules, sudo groups and password policy
+# that this image must keep. Both are safe to re-run.
+#
+# Runs after apply_useradd_defaults (same subject, and the log reads better)
+# and after the chroot's install-app scripts, since calamares-settings-zhento.sh
+# is what unpacks /etc/calamares/modules in the first place.
+# ---------------------------------------------------------------------------
+apply_login_shell_defaults() {
+    local adduser_src="$SELF_DIR/edit-login-shell/edit-adduser-conf.sh"
+    local calamares_src="$SELF_DIR/edit-login-shell/edit-calamares-users.sh"
+
+    if [ -f "$adduser_src" ]; then
+        log "Writing DSHELL=/bin/zsh into /etc/adduser.conf (live accounts)"
+        sh "$adduser_src" "$ROOT_DIR/etc/adduser.conf" ||
+            die "Failed to write /etc/adduser.conf"
+    else
+        warn "edit-login-shell/edit-adduser-conf.sh is missing, skipping /etc/adduser.conf"
+    fi
+
+    if [ -f "$calamares_src" ]; then
+        if [ -d "$ROOT_DIR/etc/calamares/modules" ]; then
+            log "Pointing the Calamares users module at zsh (installed accounts)"
+            sh "$calamares_src" "$ROOT_DIR/etc/calamares/modules" ||
+                die "Failed to write the Calamares users module"
+        else
+            warn "No /etc/calamares/modules in the image, skipping the installer login shell"
+        fi
+    else
+        warn "edit-login-shell/edit-calamares-users.sh is missing, skipping the installer login shell"
+    fi
 }
 
 # ---------------------------------------------------------------------------
@@ -957,6 +1011,7 @@ patch_layer() {
     apply_wallpaper_default
     apply_wallpaper_removal
     apply_useradd_defaults
+    apply_login_shell_defaults
     apply_hostname
     apply_hosts
     apply_casper_identity
