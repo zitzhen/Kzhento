@@ -7,8 +7,11 @@
 # as-is, without merging. It only affects new accounts: existing users keep
 # their current login shell, which is what edit-terminal/edit-terminal.sh is for.
 
-# Login shell for new accounts when neither `useradd -s` nor
-# /etc/adduser.conf overrides it.
+# Login shell for accounts created by useradd(8) when `useradd -s` is not
+# passed. This file is read ONLY by useradd(8): adduser(8) reads DSHELL from
+# /etc/adduser.conf instead (pinned by edit-login-shell/edit-adduser-conf.sh),
+# and the installer's account goes through Calamares, which sets its own
+# user.shell (edit-login-shell/edit-calamares-users.sh).
 #
 # Debian ships /bin/sh here ("useradd is a low level utility and should be as
 # general as possible"), Ubuntu ships /bin/bash. Kzhento ships zsh because the
