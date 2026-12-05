@@ -108,6 +108,14 @@ jobs:
         # the scripts.
         run: bash tests/hostname.test.sh
 
+      - name: Live session identity tests
+        # /etc/hostname is correct in every release that booted a live USB as
+        # "kubuntu": casper rewrites both it and /etc/hosts after mounting the
+        # squashfs, from the HOST/USERNAME in /etc/casper.conf, and reverts
+        # those from /.disk/info whenever FLAVOUR is empty. The file replays
+        # that casper logic instead of restating it.
+        run: bash tests/casper-identity.test.sh
+
       - name: Default wallpaper tests
         # The wallpaper steps only edit config files and remove kpackage
         # directories, so they run here rather than with the artwork tests.

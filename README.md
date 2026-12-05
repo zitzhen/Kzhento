@@ -94,6 +94,9 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 ├── edit-hosts/
 │   ├── edit-hosts.sh         # Install /etc/hosts (refuses an empty payload)
 │   └── hosts                 # Kzhento /etc/hosts (localhost + 127.0.1.1 kzhento)
+├── edit-casper/
+│   ├── edit-casper.sh        # Write /etc/casper.conf (live session host and user)
+│   └── casper.conf           # Kzhento live identity (HOST/USERNAME/FLAVOUR all pinned)
 ├── install-app/
 │   ├── ppa.list              # Extra PPAs to enable during the build
 │   ├── curl.sh, git.sh, zsh.sh, patchsplit.sh
@@ -164,7 +167,7 @@ Both scripts also run against a real system or an unpacked root: `sudo ./edit-te
 
 ### Branding
 
-Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.sh` runs inside the unpacked layer. Two more steps set the image's identity rather than its artwork, and run the same way:
+Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.sh` runs inside the unpacked layer. Three more steps set the image's identity rather than its artwork, and run the same way:
 
 | Surface | Controlled by | Step |
 |---|---|---|
@@ -178,6 +181,7 @@ Kubuntu's own artwork is replaced on eight surfaces, each by a step that `build.
 | Taskbar launcher (Kickoff) button | the `start-here-kubuntu` icon | `edit-logo.sh/edit-icons.sh` |
 | Host name | `/etc/hostname` | `edit-hostname/edit-hostname.sh` |
 | Local host resolution | `/etc/hosts` (`127.0.1.1`) | `edit-hosts/edit-hosts.sh` |
+| Live session host and user | `/etc/casper.conf` (`HOST`, `USERNAME`, `FLAVOUR`) | `edit-casper/edit-casper.sh` |
 
 The splash artwork is generated from the logo rather than shipped as a static file, so it stays in sync with the brand: `edit-plymouth/render.py` produces a white-on-transparent watermark (the full logo, at the bottom of the boot screen), a 48×48 spinner frame and a 512×512 icon master, the last two cut from the same ringed "Kz", plus a 1024×309 wordmark for the Welcome Center page. The spinner and the watermark are recoloured for the black boot screen (charcoal ink to white, blue accents kept); the icon master and the wordmark keep the logo's own colours, because they are drawn on the light desktop. `tests/render.test.sh` checks all four.
 
@@ -202,6 +206,8 @@ Details worth knowing when changing this:
 Each step is skipped with a warning, not a failure, when its inputs are absent — so an image without KDE still builds.
 
 The hostname steps are the exception to "branding is cosmetic", and that is why they have their own test. The stock image ships `/etc/hostname` as `localhost.localdomain` and an **empty** `/etc/hosts`, so a build that never runs these two steps still boots — it just cannot resolve its own name: `sudo` is slow or complains, and the login prompt shows the upstream host name. `edit-hostname.sh` validates the payload against DNS label rules before writing it (`kzhento` today; `my-host` is accepted, `-host`, `host-` and `my--host` are not) and writes a single trailing newline. `edit-hosts.sh` refuses an empty payload, since overwriting with one would leave the target without its `localhost` entries. `tests/hostname.test.sh` pins both, and — the part that matters — asserts that `patch_layer()` in `build.sh` actually calls the two steps against `$ROOT_DIR`; the payloads were committed once without a caller, and an isolated script test would have passed the whole time.
+
+The hostname steps alone do **not** fix a live USB, and that is worth stating because the opposite is the natural assumption. `/etc/hostname` and `/etc/hosts` in the image are what an *installed* system gets: the Calamares `unpackfs` step copies them to the target disk verbatim, and the install sequence has no `hostname` module to overwrite them. A live session never sees them, because casper rewrites both **after** mounting the squashfs (`scripts/casper-bottom/18hostname`) from `HOST` and `USERNAME` in `/etc/casper.conf`. Those two are themselves replaced by the first word of `/cdrom/.disk/info` — still `Kubuntu ...` in the base image — whenever `FLAVOUR` is empty, which is how a correctly branded image came to boot a live USB as host and user `kubuntu`. `edit-casper/casper.conf` pins all three variables so that derivation is skipped; pinning only `HOST` and `USERNAME` does nothing, since the derivation runs when `FLAVOUR` is empty and overwrites both. The file also has to be written before `apply_plymouth_theme`, because the casper initramfs hook only copies it into the initramfs while that rebuild happens, and `sync_casper_boot` installs that initramfs as `/casper/initrd`. `tests/casper-identity.test.sh` replays casper's own logic over the payload instead of restating it, and `verify-artifact.sh` checks the copy inside `/casper/initrd` — not the layer's — since that is the one casper reads.
 
 ## Using the ISO
 

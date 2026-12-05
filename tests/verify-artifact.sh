@@ -569,6 +569,33 @@ if grep -q '/casper/initrd' "$TMP/grub.cfg"; then
     cmp -s "$TMP/casper-initrd" "$TMP/boot-initrd" &&
         die "casper/initrd was not rebuilt for kernel $kernel: it is a plain copy"
     ok "casper/initrd differs from the base ISO's copy"
+
+    # 10b. Live session identity.
+    #
+    #      /etc/hostname in the layer is not what a live USB shows: casper
+    #      rewrites /etc/hostname and /etc/hosts after mounting the squashfs
+    #      (scripts/casper-bottom/18hostname) from HOST and USERNAME in
+    #      /etc/casper.conf, and both of those are replaced by the first word of
+    #      /.disk/info whenever FLAVOUR is empty. An image whose layer says
+    #      "kzhento" therefore boots as "kubuntu" with every check above green.
+    #
+    #      The config casper actually reads is the one baked into casper/initrd
+    #      by the casper initramfs hook, so that copy is what gets checked, not
+    #      the layer's. FLAVOUR is required: without it the hostname and user
+    #      are derived from the base image's .disk/info.
+    casper_conf="$TMP/casper-tree/etc/casper.conf"
+    [ -f "$casper_conf" ] ||
+        die "casper/initrd has no /etc/casper.conf: the live session falls back to the base image's flavour"
+    live_flavour=$(sed -n 's/^export FLAVOUR="\(.*\)"$/\1/p' "$casper_conf" | tail -n 1)
+    live_host=$(sed -n 's/^export HOST="\(.*\)"$/\1/p' "$casper_conf" | tail -n 1)
+    live_user=$(sed -n 's/^export USERNAME="\(.*\)"$/\1/p' "$casper_conf" | tail -n 1)
+    [ -n "$live_flavour" ] ||
+        die "casper/initrd's /etc/casper.conf does not pin FLAVOUR: casper derives the live host and user from .disk/info, so the USB boots as the base flavour"
+    [ "$live_host" = "kzhento" ] ||
+        die "casper/initrd's /etc/casper.conf sets HOST='${live_host}', not kzhento"
+    [ "$live_user" = "kzhento" ] ||
+        die "casper/initrd's /etc/casper.conf sets USERNAME='${live_user}', not kzhento"
+    ok "casper/initrd pins the live host and user to kzhento (FLAVOUR=$live_flavour)"
 else
     ok "GRUB does not load casper/initrd, nothing to sync"
 fi
