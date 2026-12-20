@@ -44,6 +44,7 @@ Kzhento 是一款基于 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 定制的 Lin
 - **品牌重塑** —— `/etc/os-release` 和 GRUB 启动菜单是 Kzhento 的品牌入口（当前仍沿用继承而来的 ZhenTo 字样）。
 - **预置 Logo** —— 构建时从 [kzhento-icon](https://github.com/zitzhen/kzhento-icon) 下载 Kzhento Logo（固定 commit + SHA256 校验），安装到 `/usr/share/backgrounds/kzhento/`，仓库中不再存放二进制图片。
 - **默认壁纸** —— 移除自带的 Kubuntu 壁纸（`Kubuntu`、`Kubuntu Black`、`Kubuntu Light`），并把镜像内已有的 `Patak`（Áron Kovács，寒溪，来自 `plasma-workspace-wallpapers`）设为默认：同时改写 look-and-feel 的 `defaults`、布局脚本与锁屏配置。镜像内还会安装 `/etc/dpkg/dpkg.cfg.d/` 下的 dpkg 路径过滤器，即使日后升级或重装 `kubuntu-wallpapers`，这些 Kubuntu 壁纸也不会被解包回来。
+- **登录屏幕（SDDM）去品牌** —— 将 SDDM 切换至上游 `breeze` 主题，通过 `theme.conf.user` 把背景设为 `plasma-workspace-wallpapers` 内置的 `Path`（Risto Saukonpää，林道，可通过 `SDDM_WALLPAPER` 覆盖），并移除自带的 `kubuntu` / `kubuntu-light` SDDM 主题且以 `/etc/dpkg/dpkg.cfg.d/zhento-sddm` 阻止后续升级将其解包回来。
 - **移除自带的 Kubuntu 桌面快捷方式** —— 新装的 Kubuntu 桌面上那两个网页快捷方式（「Kubuntu Website」「HOW-TO Guides」）会被移除，同时移除它们指向的应用菜单条目、以及把它们复制回桌面的 `kubuntu-restore-desktop-links` 工具；`/etc/dpkg/dpkg.cfg.d/` 下的 dpkg 路径过滤器保证升级后也不会被解包回来。
 - **仅 UEFI 镜像** —— 向 ISO 追加单个 EFI 系统分区，并使用 `xorriso` 生成启动项。
 - **预装开发工具** —— `curl`、`git`、`zsh` 和 [patchsplit](https://github.com/zitzhen/patchsplit)（来自 `ppa:zitzhen/patchsplit` PPA）。
@@ -87,6 +88,8 @@ Kzhento 是一款基于 **Kubuntu 26.04.1 LTS "Resolute Raccoon"** 定制的 Lin
 ├── edit-wallpaper/
 │   ├── set-default-wallpaper.sh     # 将镜像内的壁纸 kpackage 设为默认（look-and-feel、布局、锁屏）
 │   └── remove-kubuntu-wallpapers.sh # 移除自带的 Kubuntu 壁纸，并用 dpkg 路径过滤器阻止其被解包回来
+├── edit-sddm/
+│   └── edit-sddm.sh                 # 将 SDDM 切至 Breeze + Path 壁纸，并移除自带的 Kubuntu SDDM 主题
 ├── edit-desktop-links/
 │   └── remove-kubuntu-desktop-links.sh # 移除自带的两个 Kubuntu 桌面快捷方式、对应菜单项与还原工具
 ├── edit-etc-default-useradd/
@@ -161,6 +164,7 @@ sudo BASE_ISO=/path/to/kubuntu-26.04.1-desktop-amd64.iso ./build.sh
 | `SQUASHFS_COMP` | 继承原值 | Squashfs 压缩算法（`zstd` 比 `xz` 快得多） |
 | `SQUASHFS_BLOCK` | 继承原值 | Squashfs 块大小（通常为 `131072`） |
 | `WALLPAPER` | `Patak` | 设为默认的壁纸 kpackage 名称；自带的 Kubuntu 壁纸无论如何都会被移除 |
+| `SDDM_WALLPAPER` | `Path` | 登录屏幕（SDDM Breeze 主题）使用的壁纸 kpackage 名称 |
 
 如果 `VERSION` 与 `edit-os-release/os-release` 中的版本不一致，构建脚本将拒绝运行，从而确保品牌信息不会与版本号脱节。
 
@@ -181,6 +185,7 @@ Kubuntu 自带的视觉元素在九个位置被替换，每个位置对应 `buil
 | 位置 | 由什么控制 | 对应步骤 |
 |---|---|---|
 | 桌面壁纸（默认值与可选壁纸） | `look-and-feel/*/contents/{defaults,layouts}`、`kscreenlockerrc`、`/usr/share/wallpapers` | `edit-wallpaper/set-default-wallpaper.sh`，随后 `remove-kubuntu-wallpapers.sh` |
+| 登录屏幕（SDDM） | `/etc/sddm.conf.d/kde_settings.conf`、`/usr/share/sddm/themes/breeze/theme.conf.user`、`/etc/dpkg/dpkg.cfg.d/zhento-sddm` | `edit-sddm/edit-sddm.sh` |
 | 开机画面（Plymouth） | `/usr/share/plymouth/themes/minimal` + `default.plymouth` | `edit-plymouth/edit-plymouth.sh`，随后 `select-theme.sh` |
 | `/usr/share/pixmaps` 里的发行版字标 | `ubuntu-logo-text-dark.png` | `edit-logo.sh/edit-pixmaps.sh` |
 | 发行版图标（`start-here-kde`） | 各图标主题的 `places/*/start-here-kde.*` | `edit-logo.sh/edit-icons.sh` |

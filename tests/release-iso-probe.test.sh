@@ -127,12 +127,22 @@ make_image() {
         # Profile picture: the mark replaces the inherited /etc/skel/.face,
         # the gallery gains the new entry, the stock Kubuntu avatar is gone and
         # a path filter keeps it out of later unpacks.
-        mkdir -p "$root/etc/skel" "$root/usr/share/plasma/avatars" "$root/usr/share/sddm/themes/kubuntu/faces"
+        mkdir -p "$root/etc/skel" "$root/usr/share/plasma/avatars"
         printf '\211PNG\r\n\032\n' >"$root/etc/skel/.face"
         printf '\211PNG\r\n\032\n' >"$root/usr/share/plasma/avatars/kzhento.png"
-        printf '\211PNG\r\n\032\n' >"$root/usr/share/sddm/themes/kubuntu/faces/.face.icon"
         printf 'path-exclude=/usr/share/plasma/avatars/kubuntu-bug.png\n' \
             >"$root/etc/dpkg/dpkg.cfg.d/zhento-avatar"
+        # Login screen (SDDM): breeze is selected with Path's wallpaper image,
+        # and the stock Kubuntu themes are gone and excluded by dpkg.
+        mkdir -p "$root/etc/sddm.conf.d" \
+            "$root/usr/share/sddm/themes/breeze" \
+            "$root/usr/share/wallpapers/Path/contents/images"
+        printf '[Theme]\nCurrent=breeze\n' >"$root/etc/sddm.conf.d/kde_settings.conf"
+        printf '\377\330\377\340' >"$root/usr/share/wallpapers/Path/contents/images/5120x2880.jpg"
+        printf '[General]\ntype=image\nbackground=/usr/share/wallpapers/Path/contents/images/5120x2880.jpg\n' \
+            >"$root/usr/share/sddm/themes/breeze/theme.conf.user"
+        printf 'path-exclude=/usr/share/sddm/themes/kubuntu/*\npath-exclude=/usr/share/sddm/themes/kubuntu-light/*\n' \
+            >"$root/etc/dpkg/dpkg.cfg.d/zhento-sddm"
         # Desktop shortcuts: the two skel symlinks, their menu entries and the
         # tool that recreates them are gone, the entries beside them stay, and a
         # path filter keeps the removed files out of later unpacks.
@@ -206,6 +216,12 @@ make_image() {
             >"$root/usr/share/plasma/look-and-feel/org.kubuntu.desktop/contents/defaults"
         printf '[Greeter][Wallpaper][org.kde.image][General]\nDynamicMode=1\nImage=file:///usr/share/wallpapers/Kubuntu/#day-night\n' \
             >"$root/usr/share/kubuntu-default-settings/kf5-settings/kscreenlockerrc"
+        # A stock image ships the Kubuntu SDDM themes and has no Breeze override.
+        for t in kubuntu kubuntu-light; do
+            mkdir -p "$root/usr/share/sddm/themes/$t"
+            printf '[General]\ntype=image\nbackground=background.png\n' \
+                >"$root/usr/share/sddm/themes/$t/theme.conf"
+        done
     fi
 }
 
@@ -292,6 +308,10 @@ for expected in \
     "the stock Kubuntu desktop shortcuts are still installed" \
     "the restore-desktop-links tool is still installed" \
     "no dpkg path filter for the removed desktop shortcuts" \
+    "SDDM does not select Current=breeze" \
+    "breeze/theme.conf.user does not set type=image" \
+    "the stock Kubuntu SDDM themes are still installed" \
+    "no dpkg path filter for the removed SDDM themes" \
     "the lock screen still draws the removed stock wallpaper"; do
     case "$out" in
     *"$expected"*) ;;

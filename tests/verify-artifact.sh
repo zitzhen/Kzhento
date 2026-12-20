@@ -448,6 +448,47 @@ Kubuntu | KubuntuBlack | KubuntuLight)
 esac
 ok "the lock screen does not name a removed wallpaper"
 
+# Login screen (SDDM): switched to the upstream Breeze theme, its
+# theme.conf.user points at an installed wallpaper image (default: Path), and
+# the stock Kubuntu SDDM themes are removed and excluded from dpkg unpacks.
+unsquashfs -cat "$TMP/$layer" /etc/sddm.conf.d/kde_settings.conf >"$TMP/sddm-kde.conf" 2>/dev/null ||
+    die "Missing in image: /etc/sddm.conf.d/kde_settings.conf"
+grep -qx 'Current=breeze' "$TMP/sddm-kde.conf" ||
+    die "/etc/sddm.conf.d/kde_settings.conf does not select Current=breeze"
+ok "SDDM selects the upstream breeze theme"
+
+unsquashfs -cat "$TMP/$layer" /usr/share/sddm/themes/breeze/theme.conf.user \
+    >"$TMP/sddm-theme.conf.user" 2>/dev/null ||
+    die "Missing in image: /usr/share/sddm/themes/breeze/theme.conf.user"
+grep -qx 'type=image' "$TMP/sddm-theme.conf.user" ||
+    die "breeze/theme.conf.user does not set type=image"
+sddm_bg=$(sed -n 's/^background=//p' "$TMP/sddm-theme.conf.user" | tail -n 1)
+[ -n "$sddm_bg" ] || die "breeze/theme.conf.user has no background= entry"
+case "$sddm_bg" in
+/usr/share/wallpapers/Kubuntu/* | /usr/share/wallpapers/KubuntuBlack/* | /usr/share/wallpapers/KubuntuLight/*)
+    die "SDDM background still points at a removed Kubuntu wallpaper: $sddm_bg"
+    ;;
+/*) ;;
+*) die "SDDM background is not an absolute in-image path: $sddm_bg" ;;
+esac
+unsquashfs -cat "$TMP/$layer" "$sddm_bg" >/dev/null 2>&1 ||
+    die "SDDM background image does not exist in the image: $sddm_bg"
+ok "SDDM breeze background resolves inside the image ($sddm_bg)"
+
+for t in kubuntu kubuntu-light; do
+    if unsquashfs -cat "$TMP/$layer" "/usr/share/sddm/themes/$t/theme.conf" >/dev/null 2>&1 ||
+        unsquashfs -cat "$TMP/$layer" "/usr/share/sddm/themes/$t/metadata.desktop" >/dev/null 2>&1; then
+        die "The stock Kubuntu SDDM theme is still installed: /usr/share/sddm/themes/$t"
+    fi
+done
+unsquashfs -cat "$TMP/$layer" /etc/dpkg/dpkg.cfg.d/zhento-sddm >"$TMP/zhento-sddm" 2>/dev/null ||
+    die "Missing in image: /etc/dpkg/dpkg.cfg.d/zhento-sddm"
+for t in kubuntu kubuntu-light; do
+    grep -qx "path-exclude=/usr/share/sddm/themes/$t/\*" "$TMP/zhento-sddm" ||
+        die "The dpkg path filter does not exclude /usr/share/sddm/themes/$t/*"
+done
+ok "the stock Kubuntu SDDM themes are removed and excluded from dpkg unpacks"
+
 unsquashfs -cat "$TMP/$layer" /etc/xdg/kcm-about-distrorc >"$TMP/kcm-about-distrorc" 2>/dev/null ||
     die "Missing in image: /etc/xdg/kcm-about-distrorc"
 grep -qx 'Name=K-Zhento' "$TMP/kcm-about-distrorc" ||
