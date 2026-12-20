@@ -129,6 +129,12 @@ jobs:
         # directories, so they run here rather than with the artwork tests.
         run: bash tests/edit-wallpaper.test.sh
 
+      - name: SDDM login screen tests
+        # Switches SDDM to the upstream Breeze theme with the Path wallpaper
+        # and filters out the stock Kubuntu SDDM themes. Pure file/config work:
+        # no root, no artwork, no network.
+        run: bash tests/sddm.test.sh
+
       - name: Desktop shortcut tests
         # The two stock Kubuntu desktop links, their menu entries and the tool
         # that recreates them. No artwork and no root: the step removes files,

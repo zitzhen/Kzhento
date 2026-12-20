@@ -16,6 +16,7 @@
 | 发行版图标安装 | `edit-icons.test.sh` | `bash tests/edit-icons.test.sh` | bash、Python 3 + Pillow、`logo/kzhento_transparent.png`（缺失则跳过）；无 root、无网络（`id` 被 mock，目标均为临时目录） | 是 |
 | 欢迎中心首页 | `edit-welcome.test.sh` | `bash tests/edit-welcome.test.sh` | bash、Python 3 + Pillow、`logo/kzhento_transparent.png`（缺失则跳过）、`qmllint`（缺失则跳过该项）；无 root、无网络 | 是 |
 | 默认壁纸与移除壁纸 | `edit-wallpaper.test.sh` | `bash tests/edit-wallpaper.test.sh` | bash；无 root、无网络（`id` 被 mock，目标均为临时目录） | 是 |
+| 登录屏幕（SDDM） | `sddm.test.sh` | `bash tests/sddm.test.sh` | bash；无 root、无网络（`id` 被 mock，目标均为临时目录） | 是 |
 | 开机画面载荷 | `plymouth-payload.test.sh` | `bash tests/plymouth-payload.test.sh` | bash；无 root、无网络、无需 logo | 是 |
 | casper 引导文件同步 | `casper-boot-sync.test.sh` | `bash tests/casper-boot-sync.test.sh` | bash；无 root、无网络 | 是 |
 | 发布镜像核查器 | `release-iso-probe.test.sh` | `bash tests/release-iso-probe.test.sh` | bash、`mksquashfs`、`cpio`、`gzip`；无 root、无网络 | 是 |
@@ -45,6 +46,7 @@ bash tests/render.test.sh
 bash tests/edit-icons.test.sh
 bash tests/edit-welcome.test.sh
 bash tests/edit-wallpaper.test.sh
+bash tests/sddm.test.sh
 bash tests/desktop-links.test.sh
 ```
 
@@ -71,7 +73,7 @@ bash tests/desktop-links.test.sh
 
 ## CI 接线
 
-- `.github/workflows/pr-check.yml`：lint job 内增加单测（含 `workflow-split.test.js`）与版本一致性；`preflight` job 内先跑 `preflight.test.sh` 与 `resolve-meta.test.sh`，再跑 `terminal.test.sh`、`login-shell.test.sh`、`hostname.test.sh`、`casper-identity.test.sh`、`plymouth-payload.test.sh`、`casper-boot-sync.test.sh`、`release-iso-probe.test.sh`、`welcome-pages.test.sh`、`edit-wallpaper.test.sh`、`desktop-links.test.sh`、`render.test.sh`、`edit-icons.test.sh` 与 `edit-welcome.test.sh`。
+- `.github/workflows/pr-check.yml`：lint job 内增加单测（含 `workflow-split.test.js`）与版本一致性；`preflight` job 内先跑 `preflight.test.sh` 与 `resolve-meta.test.sh`，再跑 `terminal.test.sh`、`login-shell.test.sh`、`hostname.test.sh`、`casper-identity.test.sh`、`plymouth-payload.test.sh`、`casper-boot-sync.test.sh`、`release-iso-probe.test.sh`、`welcome-pages.test.sh`、`edit-wallpaper.test.sh`、`sddm.test.sh`、`desktop-links.test.sh`、`render.test.sh`、`edit-icons.test.sh` 与 `edit-welcome.test.sh`。
 - `.github/workflows/build-iso.yml`：两个 job，`build` 与 `release`。`build` 在 `./build.sh --check` 之后跑构建，生成 sha256 并把 ISO 与校验文件作为 workflow artifact 上传（`compression-level: 0`，ISO 本身已压缩）；`release` 下载该 artifact，先跑 `verify-artifact.sh` 再拆分上传并创建草稿 Release。拆开的目的是让尾部失败（上传报错、草稿已存在、验收断言需要复核）能用「Re-run failed jobs」只重跑 `release`，耗时以分钟计而不是重跑整次构建，同时调试时 ISO 仍在 artifact 里。artifact 保留 7 天，因此发布必须在 7 天内完成或重跑。
 - `.github/workflows/build-iso.yml` 的两个 job 各自调用 `scripts/resolve-meta.sh` 解析版本、tag 与 base ISO 缓存 key，**不从 `needs.*.outputs` 取值**：重跑失败的 job 时，上游已成功的 job 不会把 outputs 注入进来，取 `needs` 会拿到空版本并产出 `kzhento--amd64.iso`。`workflow-split.test.js` 断言工作流里不存在 `needs.*.outputs` 引用，`resolve-meta.test.sh` 断言相同输入（URL + sha256）在 tag 与手动触发两条路径上得到同一个缓存 key。
 - `.github/workflows/vm-smoke.yml`：仅手动或 `v*` tag 触发，独立 job 且 `continue-on-error: true`。GitHub 托管 runner 无 `/dev/kvm`，TCG 软件模拟很慢；需要稳定结果时应迁到带 KVM 的自托管 runner。

@@ -20,6 +20,7 @@
 #   SQUASHFS_COMP  Squashfs compression algorithm (default inherited from original layer, e.g. xz; zstd is much faster)
 #   SQUASHFS_BLOCK Squashfs block size (default inherited from original layer, usually 131072)
 #   WALLPAPER      Installed wallpaper kpackage set as the default (default Patak)
+#   SDDM_WALLPAPER Installed wallpaper kpackage used for the SDDM login background (default Path)
 #
 # Note: some Ubuntu 26.04 desktop ISOs use layered squashfs (described in casper/install-sources.yaml),
 # while Kubuntu 26.04.1 uses a single casper/filesystem.squashfs. Both layouts are supported:
@@ -41,6 +42,7 @@ KEEP_WORK=${KEEP_WORK:-0}
 SQUASHFS_COMP=${SQUASHFS_COMP:-}
 SQUASHFS_BLOCK=${SQUASHFS_BLOCK:-}
 WALLPAPER=${WALLPAPER:-Patak}
+SDDM_WALLPAPER=${SDDM_WALLPAPER:-Path}
 
 ISO_NAME="kzhento-${VERSION}-amd64.iso"
 ISO_DIR="$WORK_DIR/iso"
@@ -122,6 +124,7 @@ preflight_checks() {
         edit-notification/edit-notification.sh \
         edit-notification/edit-welcome.sh edit-notification/plasma-welcome/01-Kzhento.qml \
         edit-wallpaper/set-default-wallpaper.sh edit-wallpaper/remove-kubuntu-wallpapers.sh \
+        edit-sddm/edit-sddm.sh \
         edit-desktop-links/remove-kubuntu-desktop-links.sh \
         edit-hostname/edit-hostname.sh edit-hostname/hostname \
         edit-hosts/edit-hosts.sh edit-hosts/hosts \
@@ -918,6 +921,38 @@ apply_wallpaper_removal() {
 }
 
 # ---------------------------------------------------------------------------
+# Login screen (SDDM): switch from Kubuntu's own SDDM themes (which bake the
+# blurred blue gear into their backdrop) to the upstream Breeze theme, point
+# its theme.conf.user background at an installed wallpaper kpackage (default:
+# Path), and remove the kubuntu / kubuntu-light themes with a dpkg path filter
+# so an upgrade of kubuntu-settings-desktop cannot put them back.
+#
+# Runs after the chroot (whose apt work can unpack kubuntu-settings-desktop)
+# and after apply_wallpaper_removal (so an SDDM_WALLPAPER pointing at a removed
+# stock Kubuntu wallpaper cannot silently slip through).
+# ---------------------------------------------------------------------------
+apply_sddm() {
+    local script="$SELF_DIR/edit-sddm/edit-sddm.sh"
+
+    [ -f "$script" ] || {
+        warn "edit-sddm/edit-sddm.sh is missing, skipping the SDDM login screen"
+        return 0
+    }
+    if [ ! -d "$ROOT_DIR/usr/share/sddm/themes/breeze" ]; then
+        warn "No /usr/share/sddm/themes/breeze in the image, skipping the SDDM login screen"
+        return 0
+    fi
+    if [ ! -d "$ROOT_DIR/usr/share/wallpapers/$SDDM_WALLPAPER" ]; then
+        warn "SDDM wallpaper $SDDM_WALLPAPER is not installed in the image, skipping the SDDM login screen"
+        return 0
+    fi
+
+    log "Configuring the SDDM login screen (breeze + $SDDM_WALLPAPER)"
+    SDDM_WALLPAPER="$SDDM_WALLPAPER" sh "$script" "$ROOT_DIR" ||
+        die "Failed to configure the SDDM login screen"
+}
+
+# ---------------------------------------------------------------------------
 # Desktop shortcuts: Kubuntu draws two web links on a fresh desktop ("Kubuntu
 # Website", "HOW-TO Guides") from symlinks in /etc/skel/Desktop, and ships a
 # menu action that recreates them. All three go, with the menu entries the
@@ -1075,6 +1110,7 @@ patch_layer() {
     apply_welcome_page
     apply_wallpaper_default
     apply_wallpaper_removal
+    apply_sddm
     apply_desktop_links
     apply_useradd_defaults
     apply_login_shell_defaults

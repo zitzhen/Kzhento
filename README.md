@@ -44,6 +44,7 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 - **Rebranded identity** — `/etc/os-release` and the GRUB boot menu are the branding points for Kzhento (currently still populated with the inherited ZhenTo strings).
 - **Bundled logo** — the Kzhento logo is downloaded from [kzhento-icon](https://github.com/zitzhen/kzhento-icon) at build time (pinned commit + SHA256 check) and installed under `/usr/share/backgrounds/kzhento/`, so no binary artwork is stored in this repository.
 - **Default wallpaper** — the stock Kubuntu wallpapers (`Kubuntu`, `Kubuntu Black`, `Kubuntu Light`) are removed, and an installed kpackage — `Patak` (Áron Kovács, 寒溪) from `plasma-workspace-wallpapers` — becomes the default in the look-and-feel defaults, the layout scripts and the lock screen. A dpkg path filter in `/etc/dpkg/dpkg.cfg.d/` keeps the Kubuntu artwork out even after a package upgrade or reinstall.
+- **Rebranded SDDM login screen** — SDDM switches from Kubuntu's gear-branded themes (`kubuntu`, `kubuntu-light`) to the upstream `breeze` theme, configured via `theme.conf.user` to use the `Path` (Risto Saukonpää, 林道) wallpaper from `plasma-workspace-wallpapers` (overridable with `SDDM_WALLPAPER`). The Kubuntu SDDM themes are removed and excluded via `/etc/dpkg/dpkg.cfg.d/zhento-sddm` so upgrades cannot bring them back.
 - **No stock Kubuntu desktop shortcuts** — the two web links a fresh Kubuntu draws on the desktop ("Kubuntu Website", "HOW-TO Guides") are removed, together with the application-menu entries they point at and the `kubuntu-restore-desktop-links` tool that recreates them; a dpkg path filter keeps them out after a package upgrade.
 - **UEFI-only image** — a single EFI system partition is appended to the ISO; boot entries are generated with `xorriso`.
 - **Developer tools preinstalled** — `curl`, `git`, `zsh`, and [patchsplit](https://github.com/zitzhen/patchsplit) (from the `ppa:zitzhen/patchsplit` PPA).
@@ -87,6 +88,8 @@ The whole image is assembled by shell scripts — the old dependency on Cubic ha
 ├── edit-wallpaper/
 │   ├── set-default-wallpaper.sh       # Make an installed kpackage the default (look-and-feel, layout, lock screen)
 │   └── remove-kubuntu-wallpapers.sh   # Remove the stock Kubuntu kpackages and filter them out of dpkg unpacks
+├── edit-sddm/
+│   └── edit-sddm.sh                   # Switch SDDM to Breeze with the Path wallpaper and drop the Kubuntu SDDM themes
 ├── edit-desktop-links/
 │   └── remove-kubuntu-desktop-links.sh # Remove the two stock Kubuntu desktop shortcuts, their menu entries and the restore tool
 ├── edit-etc-default-useradd/
@@ -161,6 +164,7 @@ On success the ISO and its `.md5` file are produced under `out/` as `kzhento-<VE
 | `SQUASHFS_COMP` | inherited | Squashfs compression (`zstd` is much faster than `xz`) |
 | `SQUASHFS_BLOCK` | inherited | Squashfs block size (usually `131072`) |
 | `WALLPAPER` | `Patak` | Installed wallpaper kpackage set as the default; the stock Kubuntu ones are removed regardless |
+| `SDDM_WALLPAPER` | `Path` | Installed wallpaper kpackage used for the SDDM login background (`breeze/theme.conf.user`) |
 
 The build script refuses to run if `VERSION` does not match `edit-os-release/os-release`, so branding never drifts from the release number.
 
@@ -181,6 +185,7 @@ Kubuntu's own artwork is replaced on nine surfaces, each by a step that `build.s
 | Surface | Controlled by | Step |
 |---|---|---|
 | Desktop wallpaper (default and choices) | `look-and-feel/*/contents/{defaults,layouts}`, `kscreenlockerrc`, `/usr/share/wallpapers` | `edit-wallpaper/set-default-wallpaper.sh`, then `remove-kubuntu-wallpapers.sh` |
+| Login screen (SDDM) | `/etc/sddm.conf.d/kde_settings.conf`, `/usr/share/sddm/themes/breeze/theme.conf.user`, `/etc/dpkg/dpkg.cfg.d/zhento-sddm` | `edit-sddm/edit-sddm.sh` |
 | Boot splash (Plymouth) | `/usr/share/plymouth/themes/minimal` + `default.plymouth` | `edit-plymouth/edit-plymouth.sh`, then `select-theme.sh` |
 | Distro wordmark in `/usr/share/pixmaps` | `ubuntu-logo-text-dark.png` | `edit-logo.sh/edit-pixmaps.sh` |
 | Distro icon (`start-here-kde`) | the icon themes' `places/*/start-here-kde.*` | `edit-logo.sh/edit-icons.sh` |

@@ -430,6 +430,61 @@ Kubuntu | KubuntuBlack | KubuntuLight)
 esac
 
 # ---------------------------------------------------------------------------
+# Login screen (SDDM): upstream Breeze theme selected, background image points
+# at an installed wallpaper inside the image, and the stock Kubuntu SDDM themes
+# are removed and excluded from dpkg unpacks.
+# ---------------------------------------------------------------------------
+printf '== login screen (SDDM)\n'
+
+sddm_conf=$(image /etc/sddm.conf.d/kde_settings.conf || true)
+if printf '%s\n' "$sddm_conf" | grep -qx 'Current=breeze'; then
+    branded "SDDM selects the breeze theme"
+else
+    stock "SDDM does not select Current=breeze in /etc/sddm.conf.d/kde_settings.conf"
+fi
+
+sddm_user=$(image /usr/share/sddm/themes/breeze/theme.conf.user || true)
+sddm_bg=$(printf '%s\n' "$sddm_user" | sed -n 's/^background=//p' | tail -n 1)
+if ! printf '%s\n' "$sddm_user" | grep -qx 'type=image'; then
+    stock "breeze/theme.conf.user does not set type=image"
+elif [ -z "$sddm_bg" ]; then
+    stock "breeze/theme.conf.user has no background= entry"
+else
+    case "$sddm_bg" in
+    /usr/share/wallpapers/Kubuntu/* | /usr/share/wallpapers/KubuntuBlack/* | /usr/share/wallpapers/KubuntuLight/*)
+        stock "SDDM background still points at a removed Kubuntu wallpaper: $sddm_bg"
+        ;;
+    /*)
+        if present "$sddm_bg"; then
+            branded "SDDM background resolves inside the image ($sddm_bg)"
+        else
+            stock "SDDM background image is missing from the image: $sddm_bg"
+        fi
+        ;;
+    *)
+        stock "SDDM background is not an absolute path: $sddm_bg"
+        ;;
+    esac
+fi
+
+if present usr/share/sddm/themes/kubuntu/theme.conf ||
+    present usr/share/sddm/themes/kubuntu/metadata.desktop ||
+    present usr/share/sddm/themes/kubuntu-light/theme.conf ||
+    present usr/share/sddm/themes/kubuntu-light/metadata.desktop; then
+    stock "the stock Kubuntu SDDM themes are still installed"
+else
+    branded "the stock Kubuntu SDDM themes are removed"
+fi
+
+sddm_filter=$(image /etc/dpkg/dpkg.cfg.d/zhento-sddm || true)
+if printf '%s\n' "$sddm_filter" | grep -qx 'path-exclude=/usr/share/sddm/themes/kubuntu/\*' &&
+    printf '%s\n' "$sddm_filter" | grep -qx 'path-exclude=/usr/share/sddm/themes/kubuntu-light/\*'; then
+    branded "dpkg path filter keeps the removed SDDM themes out on later unpacks"
+else
+    stock "no dpkg path filter for the removed SDDM themes"
+fi
+
+# ---------------------------------------------------------------------------
 # Desktop shortcuts: a stock Kubuntu draws two web links on a fresh desktop,
 # from symlinks in /etc/skel/Desktop. Every account created after the build
 # copies that directory, so a survivor is an icon on the desktop of the live
