@@ -116,6 +116,11 @@ jobs:
         # the scripts.
         run: bash tests/hostname.test.sh
 
+      - name: Login welcome banner (MOTD) tests
+        # Rebrands /etc/update-motd.d/{00-header,10-help-text}, /etc/issue and
+        # /etc/issue.net for KzhenTo without altering /etc/lsb-release.
+        run: bash tests/motd.test.sh
+
       - name: Live session identity tests
         # /etc/hostname is correct in every release that booted a live USB as
         # "kubuntu": casper rewrites both it and /etc/hosts after mounting the

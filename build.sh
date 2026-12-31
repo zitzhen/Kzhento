@@ -131,7 +131,8 @@ preflight_checks() {
         edit-casper/edit-casper.sh edit-casper/casper.conf \
         edit-login-shell/edit-adduser-conf.sh edit-login-shell/edit-calamares-users.sh \
         edit-login-shell/adduser.conf \
-        edit-os-release/edit-about-system.sh edit-os-release/kcm-about-distrorc; do
+        edit-os-release/edit-about-system.sh edit-os-release/kcm-about-distrorc \
+        edit-motd/edit-motd.sh; do
         if [ ! -f "$SELF_DIR/$d" ]; then
             warn "Branding input missing, its step will be skipped: $d"
         fi
@@ -996,6 +997,22 @@ apply_about_system() {
 }
 
 # ---------------------------------------------------------------------------
+# Login welcome banner (MOTD, /etc/issue, /etc/issue.net): rebrand the SSH and
+# console login messages without touching /etc/lsb-release.
+# ---------------------------------------------------------------------------
+apply_motd() {
+    local script="$SELF_DIR/edit-motd/edit-motd.sh"
+
+    [ -f "$script" ] || {
+        warn "edit-motd/edit-motd.sh is missing, skipping the login welcome banner"
+        return 0
+    }
+
+    log "Branding the login welcome banner (MOTD and /etc/issue)"
+    sh "$script" "$ROOT_DIR" || die "Failed to brand the login welcome banner"
+}
+
+# ---------------------------------------------------------------------------
 # Boot menu: replace boot/grub/grub.cfg in the ISO tree with the config from edit-grub/
 # ---------------------------------------------------------------------------
 apply_grub() {
@@ -1101,6 +1118,7 @@ patch_layer() {
 
     apply_os_release
     apply_about_system
+    apply_motd
     apply_logo
     apply_pixmap_logo
     apply_icons
